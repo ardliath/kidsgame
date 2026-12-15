@@ -1,0 +1,35 @@
+name: Build Seaside Comic preview
+
+on:
+  push:
+    branches: [seaside-comic]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seaside-comic-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kids-game
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: kids-game/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build-nolog
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seaside-comic-web
+          path: kids-game/dist
+          if-no-files-found: error
+          retention-days: 7
