@@ -1,12 +1,12 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
-import { parseColour } from '../mapBuilder';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
 
 const CX = GAME_WIDTH / 2;
 const CONE_TIP_Y = 660;
 const SCOOP_R = 52;
+const COMIC_FLAVOURS = [ 'vanilla', 'strawberry', 'chocolate', 'mint' ];
 
 interface Flavour
 {
@@ -51,6 +51,31 @@ export class IceCream extends Scene
         this.sells = data.sells;
     }
 
+    preload ()
+    {
+        this.load.setPath('assets/comic-ice');
+        if (!this.textures.exists('ice-comic-shop'))
+        {
+            this.load.image('ice-comic-shop', 'shop.webp');
+            for (const name of [ 'door', 'keeper', 'cone', 'scoop', 'tub', 'bubble', 'sprinkles', 'sprinkles-on', 'enjoy' ])
+            {
+                this.load.svg(`ice-comic-${name}`, `${name}.svg`);
+            }
+            for (const flavour of COMIC_FLAVOURS)
+            {
+                for (const prop of [ 'scoop', 'tub' ])
+                {
+                    this.load.svg(`ice-comic-${prop}-${flavour}`, `${prop}-${flavour}.svg`);
+                }
+            }
+        }
+    }
+
+    comicProp (prop: 'scoop' | 'tub', flavour: Flavour)
+    {
+        return `ice-comic-${prop}${COMIC_FLAVOURS.includes(flavour.id) ? '-' + flavour.id : ''}`;
+    }
+
     create ()
     {
         this.config = this.cache.json.get('icecream') as IceCreamConfig;
@@ -65,19 +90,9 @@ export class IceCream extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        //  A candy-stripe parlour backdrop
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xfff0f5);
-
-        for (let x = 0; x < GAME_WIDTH; x += 80)
-        {
-            this.add.rectangle(x + 40, 140, 80, 280, (x / 80) % 2 === 0 ? 0xf8bbd0 : 0xffffff);
-        }
-
-        this.add.rectangle(CX, 300, GAME_WIDTH, 20, 0xffffff);
-
-        const shopDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
-        this.add.rectangle(CX, 850, GAME_WIDTH, 220, shopDark);
-        this.add.rectangle(CX, 745, GAME_WIDTH, 16, 0xffffff);
+        this.add.image(CX, GAME_HEIGHT / 2, 'ice-comic-shop').setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+        this.add.rectangle(CX + 3, 95, 492, 70, 0x3d2925).setAngle(-0.6);
+        this.add.rectangle(CX, 90, 492, 70, 0xffefd2).setStrokeStyle(4, 0x302622).setAngle(-0.6);
 
         this.instructionText('Pick your scoops!');
 
@@ -96,8 +111,7 @@ export class IceCream extends Scene
     instructionText (text: string)
     {
         this.add.text(CX, 90, text, {
-            fontFamily: 'Arial Black', fontSize: 40, color: '#880e4f',
-            stroke: '#ffffff', strokeThickness: 8
+            fontFamily: 'Georgia', fontStyle: 'bold italic', fontSize: 38, color: '#2c221e'
         }).setOrigin(0.5).setName('instruction');
     }
 
@@ -111,8 +125,7 @@ export class IceCream extends Scene
     {
         const x = 90;
 
-        this.add.rectangle(x, 850, 90, 170, 0x795548).setStrokeStyle(5, 0x4e342e);
-        this.add.circle(x + 30, 850, 7, 0xffeb3b);
+        this.add.image(x, 850, 'ice-comic-door').setDisplaySize(96, 170);
 
         const label = this.add.text(x, 745, 'OUT', {
             fontFamily: 'Arial Black', fontSize: 20, color: '#ffffff', stroke: '#000000', strokeThickness: 5
@@ -127,24 +140,15 @@ export class IceCream extends Scene
     {
         const x = GAME_WIDTH - 110;
 
-        this.add.rectangle(x, 800, 46, 66, 0xf06292).setStrokeStyle(3, 0x263238);
-        this.add.rectangle(x, 812, 34, 40, 0xffffff);
-        this.add.circle(x, 748, 26, 0xffcc80);
-        this.add.rectangle(x, 728, 50, 16, 0x4e342e);
-        this.add.circle(x - 9, 742, 3, 0x263238);
-        this.add.circle(x + 9, 742, 3, 0x263238);
-
-        //  A little hat, because ice cream shops need a little hat.
-        //  Triangle points must be non-negative or Phaser miscalculates the origin.
-        this.add.triangle(x, 712, 0, 20, 52, 20, 26, 0, 0xffffff);
+        this.add.image(x, 778, 'ice-comic-keeper').setDisplaySize(118, 160);
     }
 
     createHud ()
     {
         //  Quit
-        this.add.circle(GAME_WIDTH - 60, 60, 30, 0xef5350).setStrokeStyle(4, 0x8e0000);
-        this.add.text(GAME_WIDTH - 60, 60, 'X', {
-            fontFamily: 'Arial Black', fontSize: 28, color: '#ffffff'
+        this.add.circle(GAME_WIDTH - 60, 60, 30, 0xffedca).setStrokeStyle(4, 0x302622);
+        this.add.text(GAME_WIDTH - 60, 60, '‹', {
+            fontFamily: 'Arial Black', fontSize: 48, color: '#302622'
         }).setOrigin(0.5);
         this.add.zone(GAME_WIDTH - 60, 60, 90, 90).setInteractive().on('pointerdown', () => this.close());
 
@@ -161,26 +165,14 @@ export class IceCream extends Scene
     {
         this.coneLayer.removeAll(true);
 
-        //  Waffle cone. Triangle points must be non-negative or Phaser
-        //  miscalculates the origin, which is why the scoops were drifting
-        //  away from it.
-        const cone = this.add.triangle(CX, CONE_TIP_Y + 90, 0, 0, 100, 0, 50, 130, 0xd7a86e);
-        cone.setStrokeStyle(4, 0xa9784f);
-        this.coneLayer.add(cone);
-
-        for (let i = -40; i <= 40; i += 20)
-        {
-            const line = this.add.rectangle(CX + i * 0.6, CONE_TIP_Y + 90 + 30, 3, 90, 0xa9784f, 0.5);
-            this.coneLayer.add(line);
-        }
+        this.coneLayer.add(this.add.image(CX, CONE_TIP_Y + 90, 'ice-comic-cone').setDisplaySize(100, 130));
 
         //  Scoops stack up from the cone tip
         this.scoops.forEach((flavour, i) => {
 
-            const colour = parseColour(flavour.colour, 0xffffff);
             const y = CONE_TIP_Y - i * (SCOOP_R * 1.15);
 
-            const scoop = this.add.circle(CX, y, SCOOP_R, colour).setStrokeStyle(3, 0x00000022);
+            const scoop = this.add.image(CX, y + 10, this.comicProp('scoop', flavour));
             this.coneLayer.add(scoop);
 
             //  Sprinkles go on the very top scoop
@@ -202,7 +194,7 @@ export class IceCream extends Scene
         //  A little pop when a scoop lands
         if (this.scoops.length > 0)
         {
-            const top = this.coneLayer.list[this.coneLayer.list.length - (this.sprinkles ? 9 : 1)] as Phaser.GameObjects.Arc;
+            const top = this.coneLayer.list[this.coneLayer.list.length - (this.sprinkles ? 9 : 1)] as Phaser.GameObjects.Image;
 
             if (top?.setScale)
             {
@@ -226,7 +218,7 @@ export class IceCream extends Scene
             const x = 300 + i * 170;
             const y = 460;
 
-            this.add.circle(x, y, 46, parseColour(flavour.colour, 0xffffff)).setStrokeStyle(4, 0x455a64);
+            this.add.image(x, y, this.comicProp('tub', flavour));
 
             this.add.circle(x + 32, y + 34, 15, 0xffd54f).setStrokeStyle(3, 0xf9a825);
             this.add.text(x + 32, y + 34, String(flavour.price), {
@@ -234,7 +226,7 @@ export class IceCream extends Scene
             }).setOrigin(0.5);
 
             this.add.text(x, y + 66, flavour.name, {
-                fontFamily: 'Arial Black', fontSize: 18, color: '#5d4037'
+                fontFamily: 'Arial Black', fontSize: 18, color: '#302622', stroke: '#fff0d6', strokeThickness: 5
             }).setOrigin(0.5);
 
             const zone = this.add.zone(x, y, 110, 110).setInteractive();
@@ -271,7 +263,7 @@ export class IceCream extends Scene
     drawExtras ()
     {
         //  Sprinkles toggle
-        const sprinkleBg = this.add.rectangle(1080, 400, 170, 60, 0x455a64).setStrokeStyle(4, 0x263238);
+        const sprinkleBg = this.add.image(1080, 400, 'ice-comic-sprinkles').setDisplaySize(174, 66);
         const sprinkleLabel = this.add.text(1080, 400, 'Sprinkles?', {
             fontFamily: 'Arial Black', fontSize: 20, color: '#ffffff'
         }).setOrigin(0.5);
@@ -279,7 +271,7 @@ export class IceCream extends Scene
         this.add.zone(1080, 400, 180, 70).setInteractive().on('pointerdown', () => {
 
             this.sprinkles = !this.sprinkles;
-            sprinkleBg.setFillStyle(this.sprinkles ? 0xec407a : 0x455a64);
+            sprinkleBg.setTexture(this.sprinkles ? 'ice-comic-sprinkles-on' : 'ice-comic-sprinkles');
             sprinkleLabel.setText(this.sprinkles ? 'Sprinkles! ✓' : 'Sprinkles?');
             this.drawCone();
 
@@ -287,7 +279,7 @@ export class IceCream extends Scene
 
         //  Start over
         const resetLabel = this.add.text(1080, 480, 'Start over', {
-            fontFamily: 'Arial Black', fontSize: 20, color: '#ffcdd2', stroke: '#000000', strokeThickness: 3
+            fontFamily: 'Arial Black', fontSize: 20, color: '#3a2520', stroke: '#fff0d5', strokeThickness: 5
         }).setOrigin(0.5);
 
         this.add.zone(1080, 480, 180, 50).setInteractive().on('pointerdown', () => {
@@ -297,7 +289,7 @@ export class IceCream extends Scene
 
             this.scoops = [];
             this.sprinkles = false;
-            sprinkleBg.setFillStyle(0x455a64);
+            sprinkleBg.setTexture('ice-comic-sprinkles');
             sprinkleLabel.setText('Sprinkles?');
             this.drawCone();
             this.refreshTotal();
@@ -309,11 +301,7 @@ export class IceCream extends Scene
             fontFamily: 'Arial Black', fontSize: 26, color: '#ffd54f', stroke: '#000000', strokeThickness: 4
         }).setOrigin(0.5);
 
-        const enjoy = this.add.graphics();
-        enjoy.fillStyle(0x43a047, 1);
-        enjoy.fillRoundedRect(995, 590, 170, 70, 18);
-        enjoy.lineStyle(5, 0x1b5e20, 1);
-        enjoy.strokeRoundedRect(995, 590, 170, 70, 18);
+        this.add.image(1080, 625, 'ice-comic-enjoy');
 
         this.add.text(1080, 625, 'ENJOY!', {
             fontFamily: 'Arial Black', fontSize: 26, color: '#ffffff'
@@ -388,10 +376,9 @@ export class IceCream extends Scene
             fontFamily: 'Arial Black', fontSize: 22, color: '#263238'
         }).setOrigin(0.5);
 
-        const bg = this.add.rectangle(0, 0, label.width + 36, 46, 0xffffff).setStrokeStyle(4, 0x263238);
-        const tail = this.add.triangle(20, 30, 0, 0, 24, 0, 12, 16, 0xffffff);
+        const bg = this.add.image(0, 6, 'ice-comic-bubble').setDisplaySize(label.width + 50, 66);
 
-        this.speech = this.add.container(GAME_WIDTH - 170, 620, [ bg, tail, label ]);
+        this.speech = this.add.container(GAME_WIDTH - 220, 670, [ bg, label ]);
         this.speech.setDepth(15);
 
         this.speechTimer = this.time.delayedCall(2400, () => {
