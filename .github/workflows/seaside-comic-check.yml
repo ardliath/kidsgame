@@ -1,9 +1,8 @@
-name: Build and publish Seaside Comic
+name: Build Seaside Comic preview
 
 on:
   push:
     branches: [seaside-comic]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -28,29 +27,9 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run build-nolog
-      - run: printf '%s\n' "$GITHUB_SHA" > dist/build-revision.txt
       - uses: actions/upload-artifact@v4
         with:
           name: seaside-comic-web
           path: kids-game/dist
           if-no-files-found: error
           retention-days: 7
-
-      - uses: actions/upload-pages-artifact@v3
-        if: github.ref == 'refs/heads/seaside-comic' && vars.SEASIDE_COMIC_LIVE == 'true'
-        with:
-          path: kids-game/dist
-
-  deploy:
-    if: github.ref == 'refs/heads/seaside-comic' && vars.SEASIDE_COMIC_LIVE == 'true'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
