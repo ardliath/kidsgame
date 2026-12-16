@@ -1,4 +1,4 @@
-import { drawBuilderBackdrop, drawDigGrass, drawDugTrenchTile, stoneColour } from '../comicBuilder';
+import { drawBuilderBackdrop, drawDigGrass, drawTrench, stoneColour } from '../comicBuilder';
 import { cottagePaintTexture, cottageTrimColour } from '../comicStreet';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
@@ -38,6 +38,8 @@ interface DirtTile
 {
     rect: Phaser.GameObjects.Rectangle;
     dug: boolean;
+    row: number;
+    col: number;
 }
 
 //  A single brick-shaped space in the wall. Rows alternate between full
@@ -75,7 +77,7 @@ export class Builder extends Scene
     dirtTiles: DirtTile[] = [];
     allDigRects: Phaser.GameObjects.Rectangle[] = [];
     digBackground: Phaser.GameObjects.Container | null = null;
-    trenchArt: Phaser.GameObjects.Graphics[] = [];
+    trenchArt: Phaser.GameObjects.Graphics | null = null;
     dugCount = 0;
 
     masonry: Phaser.GameObjects.GameObject[] = [];
@@ -109,7 +111,7 @@ export class Builder extends Scene
         this.digBackground = null;
         this.dugCount = 0;
         this.masonry = [];
-        this.trenchArt = [];
+        this.trenchArt = null;
         this.paintedCottage = null;
         this.brickSlots = [];
         this.pulseTweens.clear();
@@ -137,6 +139,7 @@ export class Builder extends Scene
         }).setOrigin(0.5);
         this.add.zone(GAME_WIDTH - 60, 60, 90, 90).setInteractive().on('pointerdown', () => this.cancel());
 
+        this.trenchArt = this.add.graphics().setName('comic-builder-trench');
         this.createDirtGrid();
     }
 
@@ -170,7 +173,7 @@ export class Builder extends Scene
                 rect.setInteractive();
                 this.allDigRects.push(rect);
 
-                const tile: DirtTile = { rect, dug: false };
+                const tile: DirtTile = { rect, row, col, dug: false };
                 this.dirtTiles.push(tile);
 
                 rect.on('pointerdown', () => this.digTile(tile));
@@ -188,11 +191,12 @@ export class Builder extends Scene
         tile.dug = true;
         tile.rect.disableInteractive();
         tile.rect.setAlpha(0);
-        const corner=Math.abs(tile.rect.x-CX)>DIG_TILE && Math.abs(tile.rect.y-DIG_CENTRE_Y)>DIG_TILE;
-        const soil=drawDugTrenchTile(this,tile.rect.x,tile.rect.y,DIG_TILE,corner);
-        this.trenchArt.push(soil);
-
-        this.tweens.add({ targets: tile.rect, scaleX: 0.85, scaleY: 0.85, duration: 100, yoyo: true });
+        if (this.trenchArt)
+        {
+            drawTrench(this.trenchArt, this.dirtTiles.filter(t => t.dug).map(t => ({
+                x: t.rect.x, y: t.rect.y, row: t.row, col: t.col
+            })), DIG_TILE);
+        }
 
         this.dugCount++;
 
@@ -204,8 +208,8 @@ export class Builder extends Scene
             }
 
             this.allDigRects = [];
-            this.trenchArt.forEach(piece=>piece.destroy());
-            this.trenchArt=[];
+            this.trenchArt?.destroy();
+            this.trenchArt = null;
 
             this.digBackground?.destroy();
             this.digBackground = null;

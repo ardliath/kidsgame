@@ -27,7 +27,16 @@ export function drawBuilderBackdrop(scene:Scene,w:number,h:number,groundY:number
     g.fillStyle(0xe1e7ce).fillRect(0,0,w,h);
     g.fillStyle(0xb7dacf).fillRect(0,110,w,260);
     g.fillStyle(0x8dbcb7,.75).fillRect(0,344,w,166);
-    g.fillStyle(0xf3dda2).fillCircle(140,180,51);
+    // A low coastal sun: soft print-colour halo, warm rim and cloud across its base.
+    for (let r = 82; r >= 52; r -= 3) {
+        g.fillStyle(0xffe6a1, .032).fillCircle(140, 182, r);
+    }
+    g.fillStyle(0xe3b46b).fillCircle(140, 182, 48);
+    g.fillStyle(0xffe8a7).fillCircle(140, 179, 45);
+    g.fillStyle(0xfff2c4).fillEllipse(130, 163, 60, 44);
+    g.fillStyle(0xf1ce85, .62).fillEllipse(140, 200, 73, 26);
+    g.fillStyle(0xf6edce, .94).fillEllipse(154, 213, 133, 13);
+    g.fillStyle(0xfcf4db, .86).fillEllipse(137, 209, 65, 11);
     for(const [x,y] of [[258,232],[940,162],[1090,228]]){
         g.fillStyle(0xf6edce,.84).fillEllipse(x,y,133,25);
         g.fillEllipse(x+19,y-9,68,30);
@@ -52,15 +61,46 @@ export function drawBuilderBackdrop(scene:Scene,w:number,h:number,groundY:number
     }
 }
 
-export function drawDugTrenchTile(scene:Scene,x:number,y:number,tile:number,corner:boolean) {
-    const g=scene.add.graphics().setName('comic-builder-trench-tile');
-    const a=x-tile/2+7,b=y-tile/2+7,s=tile-14;
-    g.fillStyle(0x765a48).fillRoundedRect(a,b,s,s,corner?8:4);
-    g.fillStyle(0x59473e).fillRoundedRect(a+4,b+5,s-8,s-11,4);
-    g.lineStyle(3,0xc19b69).lineBetween(a+3,b+3,a+s-3,b+3);
-    g.lineStyle(2,0x453b36).lineBetween(a+s-2,b+7,a+s-2,b+s-6);
-    for(let i=0;i<23;i++){
-        g.fillStyle(i%3?0x997759:0x3f3936,.65).fillEllipse(a+8+i*13%(s-16),b+9+i*19%(s-18),2+i%6,1+i%4);
+interface TrenchCell {
+    x: number;
+    y: number;
+    row: number;
+    col: number;
+}
+
+export function drawTrench(g: GameObjects.Graphics, dug: TrenchCell[], size: number) {
+    g.clear();
+    const cells = new Set(dug.map(({ row, col }) => `${row}:${col}`));
+    const has = (row: number, col: number) => cells.has(`${row}:${col}`);
+    const runs = dug.map(({ x, y, row, col }) => {
+        const north = !has(row - 1, col), east = !has(row, col + 1);
+        const south = !has(row + 1, col), west = !has(row, col - 1);
+        const left = x - size / 2 + (west ? 7 : 0);
+        const right = x + size / 2 - (east ? 7 : 0);
+        const top = y - size / 2 + (north ? 7 : 0);
+        const bottom = y + size / 2 - (south ? 7 : 0);
+        const floor = {
+            left: left + (west ? 5 : 0), right: right - (east ? 8 : 0),
+            top: top + (north ? 8 : 0), bottom: bottom - (south ? 5 : 0)
+        };
+        return { x, y, left, right, top, bottom, floor, north, west };
+    });
+    // Only exposed sides get a lip. Paint each depth in one pass so no
+    // segment puts a wall across the open end of its neighbour.
+    for (const r of runs) {
+        g.fillStyle(0x765846).fillRect(r.left, r.top, r.right - r.left, r.bottom - r.top);
     }
-    return g;
+    for (const { floor: f } of runs) {
+        g.fillStyle(0x534038).fillRect(f.left, f.top, f.right - f.left, f.bottom - f.top);
+    }
+    for (const { x, y, left, right, top, bottom, floor: f, north, west } of runs) {
+        if (north) g.fillStyle(0xc19b69).fillRect(left, top, right - left, 3);
+        if (west) g.fillStyle(0xa38058).fillRect(left, top + (north ? 3 : 0), 2, bottom - top - (north ? 3 : 0));
+        for (let i = 0; i < 23; i++) {
+            const px = x - 20 + (i * 13 + x) % 38, py = y - 19 + (i * 19 + y) % 35;
+            if (px > f.left + 4 && px < f.right - 4 && py > f.top + 3 && py < f.bottom - 3) {
+                g.fillStyle(i % 3 ? 0x997759 : 0x39302d, .65).fillEllipse(px, py, 2 + i % 6, 1 + i % 4);
+            }
+        }
+    }
 }
