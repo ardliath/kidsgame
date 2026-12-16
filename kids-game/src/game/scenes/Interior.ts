@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { RecipeDef } from '../recipes';
 import { InteriorPerson, InteriorSpec, loadInteriors, loadPlayerName, saveInterior, saveVisitedHouse } from '../storage';
@@ -32,8 +33,7 @@ export class Interior extends Scene
 
     floorLayer: Phaser.GameObjects.Container;
     player: Phaser.GameObjects.Container;
-    legLeft: Phaser.GameObjects.Rectangle;
-    legRight: Phaser.GameObjects.Rectangle;
+    walker: ReturnType<typeof createIndoorWalker>;
 
     peopleOnFloor: { data: InteriorPerson; bubble: Phaser.GameObjects.Container; shown: boolean }[] = [];
 
@@ -570,21 +570,8 @@ export class Interior extends Scene
     createPlayer ()
     {
         const shirt = (this.registry.get('carColour') as number) ?? this.houseColour;
-
-        this.legLeft = this.add.rectangle(-8, -18, 13, 36, 0x37474f);
-        this.legRight = this.add.rectangle(8, -18, 13, 36, 0x37474f);
-
-        this.player = this.add.container(150, FLOOR_Y, [
-            this.legLeft,
-            this.legRight,
-            this.add.rectangle(0, -64, 40, 60, shirt).setStrokeStyle(3, 0x263238),
-            this.add.circle(0, -112, 22, 0xffcc80),
-            this.add.rectangle(0, -128, 44, 12, shirt),
-            this.add.circle(-7, -115, 3, 0x263238),
-            this.add.circle(7, -115, 3, 0x263238)
-        ]);
-
-        this.player.setDepth(10);
+        this.walker = createIndoorWalker(this, 150, FLOOR_Y, shirt);
+        this.player = this.walker.body;
     }
 
     createWalkButtons ()
@@ -626,30 +613,14 @@ export class Interior extends Scene
         this.scene.stop();
     }
 
-    update (time: number, delta: number)
+    update (_time: number, delta: number)
     {
-        const dt = delta / 1000;
-
         let dir = 0;
 
         if (this.leftPointerId !== -1 || this.cursors?.left.isDown) dir -= 1;
         if (this.rightPointerId !== -1 || this.cursors?.right.isDown) dir += 1;
 
-        if (dir !== 0)
-        {
-            this.player.x = Phaser.Math.Clamp(this.player.x + dir * 280 * dt, 70, 1210);
-            this.player.setScale(dir > 0 ? 1 : -1, 1);
-
-            //  Little walking scissor-step
-            const swing = Math.sin(time / 70) * 14;
-            this.legLeft.x = -8 + swing;
-            this.legRight.x = 8 - swing;
-        }
-        else
-        {
-            this.legLeft.x = -8;
-            this.legRight.x = 8;
-        }
+        stepIndoorWalker(this.walker, dir, delta);
 
         //  Residents greet the player when he walks up to them
         for (const person of this.peopleOnFloor)

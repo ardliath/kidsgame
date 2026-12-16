@@ -1,6 +1,9 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { comicGroceryIcon } from '../comicGroceries';
+import { comicShopkeeper } from '../comicShopPeople';
 import { drawFoodIcon, RecipeConfig } from '../recipes';
 import { supermarketComic } from '../supermarketComic';
 import { loadCoins, loadPantry, loadPlayerName, savePantry, saveCoins } from '../storage';
@@ -16,8 +19,7 @@ export class Shop extends Scene
     config: RecipeConfig;
 
     player: Phaser.GameObjects.Container;
-    legLeft: Phaser.GameObjects.Rectangle;
-    legRight: Phaser.GameObjects.Rectangle;
+    walker: ReturnType<typeof createIndoorWalker>;
 
     basket: string[] = [];
     basketIcons: Phaser.GameObjects.Container;
@@ -121,6 +123,14 @@ export class Shop extends Scene
         return this.config.ingredients[id]?.price ?? 1;
     }
 
+    private groceryArt (id: string)
+    {
+        const custom = comicGroceryIcon(this, id);
+        if (custom) return custom;
+        const def = this.config.ingredients[id];
+        return drawFoodIcon(this, def?.icon ?? '', def?.colour ?? '#ffca28');
+    }
+
     drawShelves (comic: boolean)
     {
         //  Two long shelves of goods between the door and the counter
@@ -128,11 +138,10 @@ export class Shop extends Scene
 
         this.sells.forEach((id, i) => {
 
-            const def = this.config.ingredients[id];
             const x = 300 + (i % 4) * 170;
             const y = shelfYs[Math.floor(i / 4)];
 
-            const item = this.add.container(x, y - 34, drawFoodIcon(this, def?.icon ?? '', def?.colour ?? '#ffca28'));
+            const item = this.add.container(x, y - 34, this.groceryArt(id));
             item.setScale(1.3);
 
             //  Price tag
@@ -157,7 +166,23 @@ export class Shop extends Scene
 
     drawCounter ()
     {
-        //  Till and shopkeeper at the right-hand end
+        const keeper = comicShopkeeper(this);
+        if (keeper)
+        {
+            keeper.setPosition(1150, FLOOR_Y - 74).setScale(0.6);
+        }
+        else
+        {
+            this.add.rectangle(1150, FLOOR_Y - 160, 46, 66, 0xcc6052).setStrokeStyle(3, 0x252032);
+            this.add.rectangle(1150, FLOOR_Y - 150, 34, 44, 0xffffff);
+            this.add.circle(1150, FLOOR_Y - 214, 26, 0xd7a97c).setStrokeStyle(3, 0x252032);
+            this.add.rectangle(1150, FLOOR_Y - 232, 50, 14, 0x4e342e);
+            this.add.circle(1141, FLOOR_Y - 218, 3, 0x263238);
+            this.add.circle(1159, FLOOR_Y - 218, 3, 0x263238);
+            this.add.ellipse(1150, FLOOR_Y - 205, 13, 5, 0x754537);
+        }
+
+        //  Checkout and till sit in front of the clerk.
         this.add.rectangle(1080, FLOOR_Y - 60, 280, 120, 0x377e83).setStrokeStyle(5, 0x252032);
         this.add.rectangle(1080, FLOOR_Y - 124, 300, 14, 0xcc6052).setStrokeStyle(5, 0x252032);
         for (let x = 950; x <= 1200; x += 24)
@@ -172,15 +197,6 @@ export class Shop extends Scene
         //  The till
         this.add.rectangle(1000, FLOOR_Y - 156, 70, 50, 0x455a64).setStrokeStyle(4, 0x263238);
         this.add.rectangle(1000, FLOOR_Y - 186, 46, 14, 0x263238);
-
-        //  Shopkeeper behind the counter
-        this.add.rectangle(1150, FLOOR_Y - 160, 46, 66, 0xcc6052).setStrokeStyle(3, 0x252032);
-        this.add.rectangle(1150, FLOOR_Y - 150, 34, 44, 0xffffff);
-        this.add.circle(1150, FLOOR_Y - 214, 26, 0xd7a97c).setStrokeStyle(3, 0x252032);
-        this.add.rectangle(1150, FLOOR_Y - 232, 50, 14, 0x4e342e);
-        this.add.circle(1141, FLOOR_Y - 218, 3, 0x263238);
-        this.add.circle(1159, FLOOR_Y - 218, 3, 0x263238);
-        this.add.ellipse(1150, FLOOR_Y - 205, 13, 5, 0x754537);
 
         const label = this.add.text(1080, FLOOR_Y - 250, 'PAY', {
             fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff', stroke: '#000000', strokeThickness: 5
@@ -223,8 +239,7 @@ export class Shop extends Scene
 
         this.basket.forEach((id, i) => {
 
-            const def = this.config.ingredients[id];
-            const icon = this.add.container(i * 56, 0, drawFoodIcon(this, def?.icon ?? '', def?.colour ?? '#ffca28'));
+            const icon = this.add.container(i * 56, 0, this.groceryArt(id));
             icon.setScale(0.6);
             this.basketIcons.add(icon);
 
@@ -255,8 +270,7 @@ export class Shop extends Scene
         this.refreshBasket();
 
         //  A copy hops up to the basket row
-        const def = this.config.ingredients[id];
-        const copy = this.add.container(item.x, item.y, drawFoodIcon(this, def?.icon ?? '', def?.colour ?? '#ffca28'));
+        const copy = this.add.container(item.x, item.y, this.groceryArt(id));
         copy.setScale(1.3);
 
         this.tweens.add({
@@ -343,21 +357,8 @@ export class Shop extends Scene
     createPlayer ()
     {
         const shirt = (this.registry.get('carColour') as number) ?? 0xe53935;
-
-        this.legLeft = this.add.rectangle(-8, -18, 13, 36, 0x37474f);
-        this.legRight = this.add.rectangle(8, -18, 13, 36, 0x37474f);
-
-        this.player = this.add.container(200, FLOOR_Y, [
-            this.legLeft,
-            this.legRight,
-            this.add.rectangle(0, -64, 40, 60, shirt).setStrokeStyle(3, 0x263238),
-            this.add.circle(0, -112, 22, 0xffcc80),
-            this.add.rectangle(0, -128, 44, 12, shirt),
-            this.add.circle(-7, -115, 3, 0x263238),
-            this.add.circle(7, -115, 3, 0x263238)
-        ]);
-
-        this.player.setDepth(10);
+        this.walker = createIndoorWalker(this, 200, FLOOR_Y, shirt);
+        this.player = this.walker.body;
     }
 
     createWalkButtons ()
@@ -398,28 +399,13 @@ export class Shop extends Scene
         this.scene.stop();
     }
 
-    update (time: number, delta: number)
+    update (_time: number, delta: number)
     {
-        const dt = delta / 1000;
-
         let dir = 0;
 
         if (this.leftPointerId !== -1 || this.cursors?.left.isDown) dir -= 1;
         if (this.rightPointerId !== -1 || this.cursors?.right.isDown) dir += 1;
 
-        if (dir !== 0)
-        {
-            this.player.x = Phaser.Math.Clamp(this.player.x + dir * 280 * dt, 70, 1210);
-            this.player.setScale(dir > 0 ? 1 : -1, 1);
-
-            const swing = Math.sin(time / 70) * 14;
-            this.legLeft.x = -8 + swing;
-            this.legRight.x = 8 - swing;
-        }
-        else
-        {
-            this.legLeft.x = -8;
-            this.legRight.x = 8;
-        }
+        stepIndoorWalker(this.walker, dir, delta);
     }
 }
