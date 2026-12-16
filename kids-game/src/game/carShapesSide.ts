@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { comicVehicle } from './comicVehicle';
 
 //  Every model sits with its wheels resting on this local y (0), so the
 //  CarWash scene can place any model's container against the same floor
@@ -23,6 +24,9 @@ function wheelsSide (scene: Scene, xs: number[], radius = WHEEL_R): Phaser.GameO
 
 export function buildCarShapesSide (scene: Scene, model: string, colour: number): Phaser.GameObjects.GameObject[]
 {
+    const image = comicVehicle(scene, model, colour, 'side');
+    if (image) return [ image ];
+
     const dark = Phaser.Display.Color.IntegerToColor(colour).darken(35).color;
 
     switch (model)

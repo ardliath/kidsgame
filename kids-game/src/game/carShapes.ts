@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { comicVehicle } from './comicVehicle';
 
 export const CAR_COLOURS = [
     { name: 'Red', value: 0xe53935 },
@@ -27,6 +28,9 @@ export const DEFAULT_MODEL = 'hatch';
 //  the same physics circle and can be swapped without touching the body.
 export function buildCarShapes (scene: Scene, model: string, colour: number): Phaser.GameObjects.GameObject[]
 {
+    const image = comicVehicle(scene, model, colour);
+    if (image) return [ image ];
+
     const dark = Phaser.Display.Color.IntegerToColor(colour).darken(35).color;
 
     switch (model)

@@ -74,7 +74,8 @@ export class Yard extends Scene
             card.setStrokeStyle(6, isCurrent ? 0xffeb3b : 0x263238);
 
             const preview = this.add.container(x, y - 20, buildCarShapes(this, model.key, colour));
-            preview.setScale(1.1);
+            // The digger’s extended boom needs a little more room on the same card.
+            preview.setScale(model.key === 'digger' ? 0.7 : 1.1);
 
             this.add.text(x, y + 52, model.name, {
                 fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff'

@@ -1,7 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapes, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
-import { comicHatch } from '../comicHatch';
 import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob } from '../deliveries';
 import { buildMap, DEFAULT_MAP, Edge, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
@@ -124,6 +123,7 @@ export class Driving extends Scene
     crossingOverlays: Map<string, Phaser.GameObjects.GameObject[]> = new Map();
 
     //  Fleet vehicles left parked out in this town, offered as SWAP targets
+    private parkedFleetArt: { model: string; container: Phaser.GameObjects.Container }[] = [];
     parkedFleet: { model: string; x: number; y: number; heading: number }[] = [];
 
     //  Sound triggers: whether he's been going fast (for the brake screech),
@@ -291,8 +291,8 @@ export class Driving extends Scene
         this.setupNpcCars(built.npcCars, built.obstacles);
         this.setupParkedFleet(built.yard);
 
-        //  Repaint the car when the options screen changes it
-        this.registry.events.on('changedata-carColour', this.restyleCar, this);
+        //  Repaint the owned fleet when the options screen changes its colour
+        this.registry.events.on('changedata-carColour', this.repaintFleet, this);
         this.registry.events.on('changedata-carModel', this.restyleCar, this);
         this.registry.events.on('changedata-dirt', this.updateDirtSpeckles, this);
 
@@ -304,7 +304,7 @@ export class Driving extends Scene
         this.crunchCooldown = 0;
 
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-            this.registry.events.off('changedata-carColour', this.restyleCar, this);
+            this.registry.events.off('changedata-carColour', this.repaintFleet, this);
             this.registry.events.off('changedata-carModel', this.restyleCar, this);
             this.registry.events.off('changedata-dirt', this.updateDirtSpeckles, this);
 
@@ -1461,8 +1461,19 @@ export class Driving extends Scene
     {
         const model = this.registry.get('carModel') as string;
         const colour = this.registry.get('carColour') as number;
-        const hatch = model === 'hatch' ? comicHatch(this, colour) : null;
-        return hatch ? [ hatch ] : buildCarShapes(this, model, colour);
+        return buildCarShapes(this, model, colour);
+    }
+
+    private repaintFleet ()
+    {
+        this.restyleCar();
+        const colour = this.registry.get('carColour') as number;
+
+        for (const { model, container } of this.parkedFleetArt)
+        {
+            container.removeAll(true);
+            container.add(buildCarShapes(this, model, colour));
+        }
     }
 
     restyleCar ()
@@ -1511,6 +1522,7 @@ export class Driving extends Scene
     setupParkedFleet (yard: PlacedYard | null)
     {
         this.parkedFleet = [];
+        this.parkedFleetArt = [];
 
         const fleet = loadFleet();
         const mapId = this.registry.get('mapId') as string;
@@ -1521,6 +1533,7 @@ export class Driving extends Scene
 
             const container = this.add.container(x, y, buildCarShapes(this, model, colour));
             container.setRotation(heading);
+            this.parkedFleetArt.push({ model, container });
 
             const long = ({ lorry: 108, mixer: 108, digger: 140 } as Record<string, number>)[model] ?? 88;
             const horizontal = Math.abs(Math.sin(heading)) > 0.5;
