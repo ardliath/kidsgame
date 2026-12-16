@@ -7,11 +7,22 @@ type DogWalk = readonly [from:number, to:number, y:number, speed:number];
 type TownLife = { people: readonly Walk[]; dog?: DogWalk };
 
 const life: Record<string,TownLife> = {
-    'home-town': { people: [[858,1280,594,42,0xa65b52],[1060,1560,806,35,0x567b68]], dog: [870,1195,572,49] },
-    'hill-town': { people: [[814,1508,394,42,0xa77958],[826,1170,611,36,0x69889a]] },
-    'beach-town': { people: [[1230,1550,793,36,0x9d645d],[1290,1627,1609,38,0x547d70]], dog: [1310,1525,1631,45] },
-    'cove-town': { people: [[1030,1450,793,38,0x697897],[1015,1470,1609,38,0xa16b59]] },
-    'orchard-town': { people: [[680,1480,393,36,0x65845a]] },
+    'home-town': { people: [
+        [858,1280,594,42,0xa65b52],[1060,1560,806,35,0x567b68],
+        [650,944,1792,33,0x82658d],[1830,2130,1393,45,0xb78750]
+    ], dog: [870,1195,572,49] },
+    'hill-town': { people: [
+        [814,1508,394,42,0xa77958],[826,1170,611,36,0x69889a],[934,1418,1793,34,0x82658d]
+    ] },
+    'beach-town': { people: [
+        [1230,1550,793,36,0x9d645d],[1290,1627,1609,38,0x547d70],[858,1120,1406,42,0xb78750]
+    ], dog: [1310,1525,1631,45] },
+    'cove-town': { people: [
+        [1030,1450,793,38,0x697897],[1015,1470,1609,38,0xa16b59],[254,537,791,32,0xb78750]
+    ] },
+    'orchard-town': { people: [
+        [680,1480,393,36,0x65845a],[918,1460,1594,41,0xa65b52],[678,1106,1805,32,0x69889a]
+    ] },
 };
 
 // Body depth tracks the feet while its world shadow stays on the street.
@@ -32,24 +43,26 @@ function patrol (from:number,to:number,speed:number,offset:number) {
 
 function streetPerson (scene:Phaser.Scene, route:Walk, i:number):StreetActor {
     const [from,to,y,speed,shirt]=route;
-    const motion=patrol(from,to,speed,(i===0?.31:.79));
-    const shadow=scene.add.ellipse(from,y+4,32,15,0x3b4752,.33).setDepth(3);
+    const motion=patrol(from,to,speed,[.31,1.62,.54,1.23][i]);
+    const scale=[.39,.43,.37,.41][i];
+    const strideLength=[53,58,48,55][i];
+    const shadow=scene.add.ellipse(from,y+4,82*scale,38*scale,0x3b4752,.33).setDepth(3);
     const walker=createIndoorWalker(scene,from,y,shirt);
-    const body=walker.body.setName('street-walker').setScale(.39,.39/STREET_DEPTH).setDepth(10+y/1000);
+    const body=walker.body.setName('street-walker').setScale(scale,scale/STREET_DEPTH).setDepth(10+y/1000);
     let lastX=motion(0).x;
-    let stride=i*9;
+    let stride=i*11;
     const tick=(dt:number)=>{
         const m=motion(dt);
         body.x=m.x;
         shadow.x=m.x+5;
-        stride=(stride+Math.abs(m.x-lastX))%53;
+        stride=(stride+Math.abs(m.x-lastX))%strideLength;
         lastX=m.x;
         if(walker.sprite) {
             walker.sprite.setFlipX(m.dir<0);
-            const frame=m.moving?String(1+Math.floor(stride*8/53)):'0';
+            const frame=m.moving?String(1+Math.floor(stride*8/strideLength)):'0';
             if(walker.sprite.frame.name!==frame) walker.sprite.setFrame(frame);
         }else if(walker.fallbackLegs){
-            const swing=m.moving?Math.sin(stride*Math.PI*2/53)*14:0;
+            const swing=m.moving?Math.sin(stride*Math.PI*2/strideLength)*14:0;
             walker.fallbackLegs[0].x=-8+swing;
             walker.fallbackLegs[1].x=8-swing;
         }

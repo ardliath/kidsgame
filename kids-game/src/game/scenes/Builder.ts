@@ -1,6 +1,6 @@
 import { drawBuilderBackdrop, drawDigGrass, drawTrench, stoneColour } from '../comicBuilder';
 import { cottagePaintTexture, cottageTrimColour } from '../comicStreet';
-import { bungalowPaintTexture, HOUSE_STYLE_NAMES, type HouseStyle } from '../houseStyles';
+import { houseArtHeightFactor, isPaintedHouseStyle, paintedHouseTexture, HOUSE_PLAN_CARDS, HOUSE_STYLE_NAMES, type HouseStyle } from '../houseStyles';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
@@ -154,20 +154,20 @@ export class Builder extends Scene
     {
         this.instruction.setText('Choose a house to build!');
         const picker = this.add.container(0, 0).setName('comic-builder-plan-picker');
-        for (const [style, x, caption] of [
-            ['cottage', 405, 'A tall roof and shuttered windows'],
-            ['bungalow', 875, 'A low roof and wide windows']
-        ] as const) {
-            const card = this.add.rectangle(x, 456, 416, 465, 0xffedc9).setStrokeStyle(5, 0x503d39);
-            const name = this.add.text(x, 595, HOUSE_STYLE_NAMES[style], {
-                fontFamily: 'Arial Black', fontSize: 40, color: '#503d39'
+        for (const [i, { style, caption }] of HOUSE_PLAN_CARDS.entries()) {
+            // Two wide rows leave each plan a full-sized touch target, even on tablets.
+            const x = i < 3 ? 234 + i*406 : 437 + (i-3)*406;
+            const y = i < 3 ? 321 : 690;
+            const card = this.add.rectangle(x, y, 376, 322, 0xffedc9).setStrokeStyle(5, 0x503d39);
+            const name = this.add.text(x, y+104, HOUSE_STYLE_NAMES[style], {
+                fontFamily: 'Arial Black', fontSize: 32, color: '#503d39'
             }).setOrigin(.5);
-            const note = this.add.text(x, 640, caption, {
-                fontFamily: 'Arial, sans-serif', fontSize: 23, color: '#503d39'
+            const note = this.add.text(x, y+140, caption, {
+                fontFamily: 'Arial, sans-serif', fontSize: 21, color: '#503d39'
             }).setOrigin(.5);
-            const art = this.add.image(x, 552, this.houseTexture(style, NAMED_COLOURS.red))
-                .setOrigin(.5, .94).setDisplaySize(337, style === 'cottage' ? 308 : 209);
-            const hit = this.add.zone(x, 456, 416, 465).setInteractive({ useHandCursor: true })
+            const art = this.add.image(x, y+68, this.houseTexture(style, NAMED_COLOURS.red))
+                .setOrigin(.5, .94).setDisplaySize(259, 218 * houseArtHeightFactor(style));
+            const hit = this.add.zone(x, y, 376, 322).setInteractive({ useHandCursor: true })
                 .setName('build-plan-' + style);
             hit.on('pointerover', () => card.setFillStyle(0xfff6df));
             hit.on('pointerout', () => card.setFillStyle(0xffedc9));
@@ -191,12 +191,12 @@ export class Builder extends Scene
 
     houseTexture (style: HouseStyle, colour: number): string
     {
-        return style === 'bungalow' ? bungalowPaintTexture(this, colour) : cottagePaintTexture(this, colour);
+        return isPaintedHouseStyle(style) ? paintedHouseTexture(this, style, colour) : cottagePaintTexture(this, colour);
     }
 
     housePreviewHeight (): number
     {
-        return this.houseStyle === 'bungalow' ? 373 : 548;
+        return Math.round(548 * houseArtHeightFactor(this.houseStyle));
     }
 
     //  A top-down look at the building plot: a 5x5 square of grass tiles.

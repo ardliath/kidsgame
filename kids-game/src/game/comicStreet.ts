@@ -1,4 +1,4 @@
-import { bungalowPaintTexture, type HouseStyle } from './houseStyles';
+import { houseArtHeightFactor, isPaintedHouseStyle, paintedHouseTexture, type HouseStyle } from './houseStyles';
 import type { GameObjects,Scene } from 'phaser';
 import { COMIC_ASPHALT } from './comicRoadPalette';
 export const STREET_DEPTH = 0.75;
@@ -210,10 +210,10 @@ export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:n
         }
     }
     const artW=b.w*1.12, artH=b.w*.97/STREET_DEPTH;
-    if (style === 'bungalow') {
-        scene.add.image(b.x, door, bungalowPaintTexture(scene, colour)).setOrigin(.5, .94)
-            .setDisplaySize(artW, artH * .68).setDepth(10 + door / 1000)
-            .setName(id + '-bungalow-sprite').setData('houseId', id);
+    if (isPaintedHouseStyle(style)) {
+        scene.add.image(b.x, door, paintedHouseTexture(scene, style, colour)).setOrigin(.5, .94)
+            .setDisplaySize(artW, artH * houseArtHeightFactor(style)).setDepth(10 + door / 1000)
+            .setName(id + '-' + style + '-sprite').setData('houseId', id);
         return b;
     }
     // A narrow return plane adds depth without rotating the map or changing

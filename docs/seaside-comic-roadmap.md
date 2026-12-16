@@ -4,19 +4,19 @@ Wishlist, not a release commitment. Deliver one playable improvement at a time. 
 
 ## 1. Different houses
 
-- **Built: cottage or bungalow.** Pick a plan before digging. Start with recognisably different rooflines and footprints on the same plot envelope, with the same entrance position. Reuse the existing digging, bricklaying and fitting controls. Match the finished preview to the exact house that appears on the street.
-- **Next: a taller townhouse.** Once the two-plan flow works, let the plans differ in brick courses and window placement where the silhouettes call for it. Keep the garden independently varied rather than making it part of a house sprite.
+- **Released: five house plans.** Choose a Cottage, Bungalow, Townhouse, Seaside Villa or Farmhouse before digging. The five rooflines and silhouettes use the same plot envelope, entrance and build controls. The finish preview uses the same artwork as the street.
+- **Later: plan-specific construction.** Vary brick courses and window placement where it makes the build more interesting. Keep the garden independently varied rather than making it part of a house sprite.
 - Preserve sandstone walls and colour selection for roof and shutters. Store a house style separately from its colour; older saves without a style still show their original cottage. Test building both styles, painting both, visiting, and reloading an old town.
 
 ## 2. Landscape the town
 
-- **Released: trees, bushes and flowers on already unlocked land.** Use Landscape in the existing road tools. Hover to highlight the target tile, tap to place or replace, and choose Erase to remove player-placed items. Decorations do not block the car, and roads still unlock new maps. Placements save with each town.
+- **Released: trees, bushes and flowers on already unlocked land.** Use Landscape in the existing road tools. The palette shows each piece. Hover to preview it on the town map, then click to place. On a touchscreen, tap once for the preview, then tap the same spot again or use Place. Erase previews removal and leaves authored scenery alone. Decorations do not block the car, and roads still unlock new maps. Placements save with each town.
 - **Also released: fences and tarmac.** Neighbouring fence segments and tarmac tiles join. Tarmac is a ground finish for forecourts, not a road or a way to unlock the next map. Decorations are kept off existing buildings, driveways within house plots, and roads; paving a road over a decoration clears it.
 - **Later: rivers.** Design the banks, connected bends, crossings and blocked terrain together. This is not just another decoration: a river can cut a town in half. Prototype it separately and prove that all existing destinations remain reachable before going live.
 
 ## 3. People and animals on the streets
 
-- **Released: walkers and a dog.** Walkers use short pavement routes in the five named towns and share the indoor walk frames. Dogs trot in Home Town and Beach Town. They're scenery, not obstacles. Procedurally generated towns don't get guessed routes.
+- **Released: walkers and a dog.** There are four walkers in Home Town and three in each other named town. They follow short pavement routes and reuse the indoor walk frames, with staggered paces and outfits. Dogs trot in Home Town and Beach Town. They're scenery, not obstacles. Procedurally generated towns don't get guessed routes.
 - **Next: more residents and animals.** Add cats in gardens, people walking between shops and occasional safe crossings. Consider routing around player landscaping only when the fixed routes work well. Keep the active population small and check touch responsiveness on a tablet-sized viewport.
 
 ## Ship order
