@@ -1,3 +1,4 @@
+import { drawLandscape, loadLandscaping, saveLandscaping, LANDSCAPE_TOOLS, type LandscapeKind, type Landscaping } from '../landscaping';
 import { STREET_DEPTH } from '../comicStreet';
 import { COMIC_ASPHALT } from '../comicRoadPalette';
 import * as Phaser from 'phaser';
@@ -128,7 +129,14 @@ export class Driving extends Scene
 
     //  Road-build mode: tap empty squares next to a road to pave them
     roadMode = false;
-    buildTool: 'road' | 'tunnel' | 'demolish' = 'road';
+    buildTool: 'road' | 'tunnel' | 'demolish' | 'landscaping' = 'road';
+    landscapeTool: LandscapeKind | 'erase' = 'tree';
+    landscaping: Landscaping = {};
+    landscapeArt = new Map<string, Phaser.GameObjects.Graphics>();
+    landscapeButtons: Phaser.GameObjects.Container[] = [];
+    landscapeTab: Phaser.GameObjects.Container | null = null;
+    landscapeCursor: Phaser.GameObjects.Rectangle | null = null;
+    buildDone: Phaser.GameObjects.Container | null = null;
     roadModeLayer: Phaser.GameObjects.Container | null = null;
     buildBanner: Phaser.GameObjects.Text | null = null;
     roadToolRoad: Phaser.GameObjects.Container | null = null;
@@ -281,6 +289,14 @@ export class Driving extends Scene
         this.hiddenTunnelTiles = built.hiddenTunnelTiles;
         this.unlockMarkers = built.unlockMarkers;
         this.blockedTiles = built.blockedTiles;
+        this.landscaping = loadLandscaping(mapId);
+        this.landscapeArt.clear();
+        this.landscapeCursor = null;
+        for (const key of Object.keys(this.landscaping))
+        {
+            const [col, row] = key.split(',').map(Number);
+            if (this.canLandscape(col, row)) this.refreshLandscapeCell(col, row);
+        }
         this.roadMode = false;
         this.buildTool = 'road';
         this.roadModeLayer = null;
@@ -372,6 +388,11 @@ export class Driving extends Scene
 
         //  Taps on the map area build roads while in road-build mode
         this.input.on('pointerdown', this.onRoadTap, this);
+        this.input.on('pointermove', this.onLandscapeHover, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            this.input.off('pointerdown', this.onRoadTap, this);
+            this.input.off('pointermove', this.onLandscapeHover, this);
+        });
 
         if (!this.scene.isActive('Dashboard'))
         {
@@ -522,6 +543,7 @@ export class Driving extends Scene
     {
         this.roadMode = true;
         this.buildTool = 'road';
+        this.landscapeTool = 'tree';
 
         const dashboard = this.scene.get('Dashboard') as Dashboard;
         dashboard.releaseControls();
@@ -534,7 +556,7 @@ export class Driving extends Scene
         //  A banner, a ROAD/TUNNEL tool switch, and a big DONE button, all
         //  pinned to the screen — sat below the dashboard's own top icon
         //  row so neither one covers it
-        const banner = this.add.rectangle(GAME_WIDTH / 2, 150, 560, 56, 0x102027, 0.85).setStrokeStyle(4, 0x9ccc65);
+        const banner = this.add.rectangle(GAME_WIDTH / 2, 150, 670, 56, 0x102027, 0.85).setStrokeStyle(4, 0x9ccc65);
 
         this.buildBanner = this.add.text(GAME_WIDTH / 2, 150, '', {
             fontFamily: 'Arial Black', fontSize: 26, color: '#c5e1a5'
@@ -559,7 +581,8 @@ export class Driving extends Scene
         doneZone.setScrollFactor(0);
         doneZone.on('pointerdown', () => this.exitRoadMode());
 
-        this.roadModeLayer = this.add.container(0, 0, [ banner, this.buildBanner, doneBg, doneText, doneZone ]);
+        this.buildDone = this.add.container(0, 0, [doneBg, doneText, doneZone]);
+        this.roadModeLayer = this.add.container(0, 0, [ banner, this.buildBanner, this.buildDone ]);
         this.roadModeLayer.setScrollFactor(0).setDepth(210);
         this.screenSpace(this.roadModeLayer);
 
@@ -573,6 +596,19 @@ export class Driving extends Scene
             this.roadModeLayer.add(this.roadToolTunnel);
         }
 
+        this.landscapeTab = this.makeToolButton(GAME_WIDTH / 2 + 320, 210, 'LANDSCAPE', () => this.setBuildTool('landscaping'));
+        this.roadModeLayer.add(this.landscapeTab);
+        this.landscapeButtons = ([...LANDSCAPE_TOOLS, 'erase'] as const).map((tool, i) =>
+            this.makeToolButton(GAME_WIDTH / 2 - 400 + 160*i, 272, tool.toUpperCase(), () => {
+                if (this.buildTool !== 'landscaping') return;
+                this.landscapeTool = tool;
+                this.landscapeCursor?.setVisible(false);
+                this.refreshBuildUi();
+            })
+        );
+        this.roadModeLayer.add(this.landscapeButtons);
+        this.landscapeCursor = this.add.rectangle(0, 0, TILE-10, TILE-10, 0xffefd0, .16)
+            .setStrokeStyle(4, 0xffefd0, .95).setDepth(12).setVisible(false);
         this.screenSpace(this.roadModeLayer);
         this.refreshBuildUi();
     }
@@ -602,9 +638,10 @@ export class Driving extends Scene
         return container;
     }
 
-    setBuildTool (tool: 'road' | 'tunnel' | 'demolish')
+    setBuildTool (tool: 'road' | 'tunnel' | 'demolish' | 'landscaping')
     {
         this.buildTool = tool === 'tunnel' && !tunnelsEnabled ? 'road' : tool;
+        this.landscapeCursor?.setVisible(false);
         this.refreshBuildUi();
     }
 
@@ -614,6 +651,9 @@ export class Driving extends Scene
     {
         const label = this.buildTool === 'tunnel' ? 'Tap a square to dig a tunnel!'
             : this.buildTool === 'demolish' ? 'Tap a house or road to remove it!'
+            : this.buildTool === 'landscaping' ? (this.landscapeTool === 'erase'
+                ? 'Tap your decoration to remove it'
+                : 'Choose a decoration, then tap empty grass')
             : 'Tap a square to build a road!';
 
         this.buildBanner?.setText(label);
@@ -635,11 +675,20 @@ export class Driving extends Scene
         paint(this.roadToolRoad, this.buildTool === 'road');
         paint(this.roadToolTunnel, this.buildTool === 'tunnel');
         paint(this.roadToolDemolish, this.buildTool === 'demolish');
+        const gardening = this.buildTool === 'landscaping';
+        paint(this.landscapeTab, gardening);
+        this.landscapeButtons.forEach((button, i) => {
+            button.setVisible(gardening);
+            paint(button, (LANDSCAPE_TOOLS[i] ?? 'erase') === this.landscapeTool);
+        });
+        this.buildDone?.setY(gardening ? 30 : 0);
     }
 
     exitRoadMode ()
     {
         this.roadMode = false;
+        this.landscapeCursor?.destroy();
+        this.landscapeCursor = null;
         this.roadModeLayer?.destroy();
         this.roadModeLayer = null;
 
@@ -665,9 +714,13 @@ export class Driving extends Scene
         const inRect = (x: number, y: number, w: number, h: number) =>
             pointer.x >= x - w / 2 && pointer.x <= x + w / 2 && pointer.y >= y - h / 2 && pointer.y <= y + h / 2;
 
-        return inRect(cx, 150, 560, 56)   // banner
-            || inRect(cx, 210, 470, 56)   // ROAD/TUNNEL/DEMOLISH row
-            || inRect(cx, 315, 180, 72);  // DONE
+        const gardening = this.buildTool === 'landscaping';
+        return inRect(cx, 150, 670, 56)
+            || [this.roadToolRoad, this.roadToolDemolish, this.landscapeTab,
+                ...(tunnelsEnabled ? [this.roadToolTunnel] : []),
+                ...(gardening ? this.landscapeButtons : [])]
+                .some(button => button && inRect(button.x, button.y, 150, 56))
+            || inRect(cx, gardening ? 345 : 315, 180, 72);
     }
 
     //  The dashboard sits below the camera viewport, so taps there never
@@ -682,6 +735,12 @@ export class Driving extends Scene
         const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         const col = Math.floor(world.x / TILE);
         const row = Math.floor(world.y / TILE);
+
+        if (this.buildTool === 'landscaping')
+        {
+            this.onLandscapeTap(col, row);
+            return;
+        }
 
         if (this.buildTool === 'demolish')
         {
@@ -726,6 +785,65 @@ export class Driving extends Scene
         if (this.canPlaceRoad(col, row))
         {
             this.placeRoad(col, row);
+        }
+    }
+
+    canLandscape (col: number, row: number): boolean
+    {
+        const key = `${col},${row}`;
+        return this.map.tiles[row]?.[col] === '.' && !this.extraRoads.has(key) && !this.blockedTiles.has(key);
+    }
+
+    refreshLandscapeCell (col: number, row: number)
+    {
+        const key = `${col},${row}`;
+        this.landscapeArt.get(key)?.destroy();
+        this.landscapeArt.delete(key);
+        const kind = this.landscaping[key];
+        if (kind && this.canLandscape(col, row)) {
+            this.landscapeArt.set(key, drawLandscape(this, col, row, TILE, kind, this.landscaping));
+        }
+    }
+
+    onLandscapeHover (pointer: Phaser.Input.Pointer)
+    {
+        if (!this.landscapeCursor) return;
+        this.landscapeCursor.setVisible(false);
+        if (!this.roadMode || this.buildTool !== 'landscaping' || pointer.y >= VIEW_HEIGHT || this.isOnBuildUi(pointer)) return;
+        const world = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        const col = Math.floor(world.x / TILE), row = Math.floor(world.y / TILE);
+        if (this.canLandscape(col, row) && (this.landscapeTool !== 'erase' || this.landscapeArt.has(`${col},${row}`))) {
+            this.landscapeCursor.setPosition((col+.5)*TILE, (row+.5)*TILE).setVisible(true);
+        }
+    }
+
+    onLandscapeTap (col: number, row: number)
+    {
+        if (this.landscapeTool === 'erase') {
+            this.removeLandscaping(col, row);
+            return;
+        }
+        if (!this.canLandscape(col, row)) {
+            this.showToast('Try a clear patch of grass');
+            return;
+        }
+        this.landscaping[`${col},${row}`] = this.landscapeTool;
+        this.saveAndRefreshLandscaping(col, row);
+    }
+
+    removeLandscaping (col: number, row: number)
+    {
+        const key = `${col},${row}`;
+        if (!this.landscaping[key]) return;
+        delete this.landscaping[key];
+        this.saveAndRefreshLandscaping(col, row);
+    }
+
+    saveAndRefreshLandscaping (col: number, row: number)
+    {
+        saveLandscaping(this.map.id, this.landscaping);
+        for (const [dx, dy] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]) {
+            this.refreshLandscapeCell(col+dx, row+dy);
         }
     }
 
@@ -846,6 +964,7 @@ export class Driving extends Scene
     {
         const mapId = this.registry.get('mapId') as string;
 
+        this.removeLandscaping(col, row);
         this.extraRoads.add(`${col},${row}`);
         saveExtraRoad(mapId, { col, row });
 
@@ -916,6 +1035,7 @@ export class Driving extends Scene
 
         const mapId = this.registry.get('mapId') as string;
 
+        this.removeLandscaping(col, row);
         this.extraRoads.add(`${col},${row}`);
         this.tunnelTiles.add(`${col},${row}`);
         saveExtraRoad(mapId, { col, row, tunnel: true });

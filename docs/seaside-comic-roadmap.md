@@ -10,8 +10,8 @@ Wishlist, not a release commitment. Deliver one playable improvement at a time. 
 
 ## 2. Landscape the town
 
-- **First release: trees, bushes and flowers on already unlocked land.** Add a Landscaping tab to the existing build tools, with a placement preview and an eraser for player-placed items. Start decorative, so nobody can accidentally block an entrance or strand the car. Persist placements by map and tile. Keep roads as the only way to unlock a new map.
-- **Next: fences and tarmac.** Connect neighbouring fence segments visually and keep driveways open. Treat tarmac as a ground finish for yards and forecourts, not as a road or a way to unlock the next map. Check that paths, doors and access points remain usable.
+- **Released: trees, bushes and flowers on already unlocked land.** Use Landscape in the existing road tools. Hover to highlight the target tile, tap to place or replace, and choose Erase to remove player-placed items. Decorations do not block the car, and roads still unlock new maps. Placements save with each town.
+- **Also released: fences and tarmac.** Neighbouring fence segments and tarmac tiles join. Tarmac is a ground finish for forecourts, not a road or a way to unlock the next map. Decorations are kept off existing buildings, driveways within house plots, and roads; paving a road over a decoration clears it.
 - **Later: rivers.** Design the banks, connected bends, crossings and blocked terrain together. This is not just another decoration: a river can cut a town in half. Prototype it separately and prove that all existing destinations remain reachable before going live.
 
 ## 3. People and animals on the streets

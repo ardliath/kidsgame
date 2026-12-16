@@ -1,3 +1,4 @@
+import { loadLandscaping } from './landscaping';
 import type { HouseStyle } from './houseStyles';
 import { drawComicStreetShop } from './comicStreetShop';
 import { drawComicYardWorkshop } from './comicYardWorkshop';
@@ -871,6 +872,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             return { col: stub.col, row: stub.row, edge: stub.edge, unlocksMap: stub.unlocksMap };
         });
 
+    const planted = loadLandscaping(map.id);
     const pickEmptyGrass = (): { col: number; row: number } | null => {
 
         const nearRoad: { col: number; row: number }[] = [];
@@ -880,7 +882,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         {
             for (let c = 0; c < cols; c++)
             {
-                if (map.tiles[r][c] !== '.' || occupied.has(`${c},${r}`))
+                if (map.tiles[r][c] !== '.' || occupied.has(`${c},${r}`) || planted[`${c},${r}`])
                 {
                     continue;
                 }
