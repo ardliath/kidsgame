@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapes, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
+import { comicHatch } from '../comicHatch';
 import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob } from '../deliveries';
 import { buildMap, DEFAULT_MAP, Edge, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
@@ -1446,7 +1447,7 @@ export class Driving extends Scene
         //  Drawn pointing up, so rotation 0 = heading 0 = north
         const car = this.add.container(x, y);
 
-        car.add(buildCarShapes(this, this.registry.get('carModel') as string, this.registry.get('carColour') as number));
+        car.add(this.playerCarArt());
 
         car.setSize(68, 68);
         this.physics.add.existing(car);
@@ -1456,10 +1457,18 @@ export class Driving extends Scene
         return car;
     }
 
+    private playerCarArt ()
+    {
+        const model = this.registry.get('carModel') as string;
+        const colour = this.registry.get('carColour') as number;
+        const hatch = model === 'hatch' ? comicHatch(this, colour) : null;
+        return hatch ? [ hatch ] : buildCarShapes(this, model, colour);
+    }
+
     restyleCar ()
     {
         this.car.removeAll(true);
-        this.car.add(buildCarShapes(this, this.registry.get('carModel') as string, this.registry.get('carColour') as number));
+        this.car.add(this.playerCarArt());
 
         //  removeAll() just destroyed any speckles along with everything
         //  else, so force a full rebuild rather than trusting the count check
