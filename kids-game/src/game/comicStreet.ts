@@ -34,6 +34,9 @@ export function cottagePaintTexture(scene:Scene, colour:number) {
     // chimney, glass, door, and the source texture's alpha untouched.
     for(let y=Math.floor(height*.17);y<height*.565;y++){
         for(let x=0;x<width;x++){
+            // The centre chimney overlaps the roof in the source sprite.
+            // Keep its masonry outside the tile mask even in warm highlights.
+            if(y<height*.244 && x>width*.42 && x<width*.575)continue;
             const i=(y*width+x)*4;
             const [r,g,b]=[art.data[i],art.data[i+1],art.data[i+2]];
             if(art.data[i+3]===0 || r<80 || r-g<28 || g-b<12)continue;
