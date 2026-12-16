@@ -91,6 +91,14 @@ interface DrivingData
     fromYard?: boolean;
 }
 
+// The tools sit beside the map; only the card list scrolls.
+const LAND_PANEL = { x: 982, y: 241, w: 280, h: 383 };
+const LAND_LIST = { x: 996, y: 292, w: 240, h: 267, row: 82 };
+const LAND_ITEMS = [...LANDSCAPE_TOOLS, 'erase'] as const;
+const LAND_LABELS = ['Tree','Bush','Flowers','Fence','Tarmac','Erase'];
+const LAND_DETAILS = ['A shady canopy','A low shrub','A splash of colour','Joins nearby fences','A paved surface','Remove your scenery'];
+const LAND_MAX_SCROLL = LAND_ITEMS.length * LAND_LIST.row - LAND_LIST.h;
+
 export class Driving extends Scene
 {
     car: Phaser.GameObjects.Container;
@@ -134,7 +142,14 @@ export class Driving extends Scene
     landscapeTool: LandscapeKind | 'erase' = 'tree';
     landscaping: Landscaping = {};
     landscapeArt = new Map<string, Phaser.GameObjects.Graphics>();
-    landscapeButtons: Phaser.GameObjects.Container[] = [];
+    landscapeButtons: Phaser.GameObjects.Graphics[] = [];
+    private landscapePanel: Phaser.GameObjects.Container | null = null;
+    private landscapeList: Phaser.GameObjects.Container | null = null;
+    private landscapeListCamera: Phaser.Cameras.Scene2D.Camera | null = null;
+    private landscapeListIgnore: ((obj: Phaser.GameObjects.GameObject) => void) | null = null;
+    private landscapeThumb: Phaser.GameObjects.Rectangle | null = null;
+    private landscapeScroll = 0;
+    private landscapeDrag: { pointerId: number; y: number; initial: number; moved: boolean } | null = null;
     landscapeTab: Phaser.GameObjects.Container | null = null;
     landscapeCursor: Phaser.GameObjects.Rectangle | null = null;
     buildDone: Phaser.GameObjects.Container | null = null;
@@ -304,6 +319,13 @@ export class Driving extends Scene
         this.pendingLandscape = null;
         this.landscapeApply = null;
         this.landscapeApplyLabel = null;
+        this.landscapePanel = null;
+        this.landscapeList = null;
+        this.landscapeListCamera = null;
+        this.landscapeListIgnore = null;
+        this.landscapeThumb = null;
+        this.landscapeScroll = 0;
+        this.landscapeDrag = null;
         for (const key of Object.keys(this.landscaping))
         {
             const [col, row] = key.split(',').map(Number);
@@ -402,9 +424,16 @@ export class Driving extends Scene
         //  Taps on the map area build roads while in road-build mode
         this.input.on('pointerdown', this.onRoadTap, this);
         this.input.on('pointermove', this.onLandscapeHover, this);
+        this.input.on('pointermove', this.dragLandscapeList, this);
+        this.input.on('pointerup', this.releaseLandscapeList, this);
+        this.input.on('pointerupoutside', this.releaseLandscapeList, this);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             this.input.off('pointerdown', this.onRoadTap, this);
             this.input.off('pointermove', this.onLandscapeHover, this);
+            this.input.off('pointermove', this.dragLandscapeList, this);
+            this.input.off('pointerup', this.releaseLandscapeList, this);
+            this.input.off('pointerupoutside', this.releaseLandscapeList, this);
+            this.disposeLandscapeViewport();
         });
 
         if (!this.scene.isActive('Dashboard'))
@@ -611,32 +640,125 @@ export class Driving extends Scene
 
         this.landscapeTab = this.makeToolButton(GAME_WIDTH / 2 + 320, 210, 'LANDSCAPE', () => this.setBuildTool('landscaping'));
         this.roadModeLayer.add(this.landscapeTab);
-        this.landscapeButtons = ([...LANDSCAPE_TOOLS, 'erase'] as const).map((tool, i) => {
-            const button = this.makeToolButton(GAME_WIDTH / 2 - 400 + 160*i, 284, tool.toUpperCase(), () => {
-                if (this.buildTool !== 'landscaping') return;
-                this.clearLandscapePreview();
-                this.pendingLandscape = null;
-                this.landscapeTool = tool;
-                this.refreshBuildUi();
-            }, 78);
-            const label = button.getByName('build-button-label') as Phaser.GameObjects.Text;
-            label.setY(23).setFontSize(17);
-            const sample = tool === 'erase'
-                ? this.add.graphics().lineStyle(5, 0xffecd0).lineBetween(-9,-27,9,-9).lineBetween(-9,-9,9,-27)
-                : drawLandscape(this, 0, 0, TILE, tool, {}).setPosition(0, 5).setScale(.32);
-            if (tool === 'tarmac') sample.setPosition(0,-15).setScale(.2);
-            if (tool === 'fence' || tool === 'bush' || tool === 'flowers') sample.setPosition(0,-14);
-            button.addAt(sample, 1);
-            return button;
-        });
-        this.roadModeLayer.add(this.landscapeButtons);
-        this.landscapeApply = this.makeToolButton(GAME_WIDTH / 2 - 100, 367, 'PLACE', () => this.commitLandscapePreview());
-        this.landscapeApplyLabel = this.landscapeApply.getByName('build-button-label') as Phaser.GameObjects.Text;
-        this.roadModeLayer.add(this.landscapeApply);
+        this.createLandscapePanel(this.roadModeLayer);
         this.landscapeCursor = this.add.rectangle(0, 0, TILE-10, TILE-10, 0xffefd0, .16)
             .setStrokeStyle(4, 0xffefd0, .95).setDepth(12).setVisible(false);
         this.screenSpace(this.roadModeLayer);
         this.refreshBuildUi();
+    }
+
+    private createLandscapePanel (layer: Phaser.GameObjects.Container)
+    {
+        const { x,y,w,h } = LAND_PANEL;
+        const panel = this.add.container(0,0).setName('landscape-sidebar');
+        this.landscapePanel = panel;
+        layer.add(panel);
+        panel.add(this.add.graphics().fillStyle(0x1d3638,.97).fillRoundedRect(x,y,w,h,16)
+            .lineStyle(3,0xeadab5).strokeRoundedRect(x,y,w,h,16));
+        panel.add(this.add.text(x+14,y+9,'Landscaping',{
+            fontFamily:'Arial Black',fontSize:24,color:'#fff0d0'
+        }));
+        panel.add(this.add.text(x+w-15,y+19,'Scroll or swipe',{
+            fontFamily:'Arial, sans-serif',fontSize:15,color:'#cbd6c6'
+        }).setOrigin(1,0));
+        const list = this.add.container(0,0).setName('landscape-scroll-list').setDepth(211);
+        this.landscapeList = list;
+        this.landscapeButtons = LAND_ITEMS.map((tool, i) => {
+            const row = this.add.container(0,i*LAND_LIST.row);
+            const bg = this.add.graphics();
+            row.add(bg);
+            const sample = tool === 'erase'
+                ? this.add.graphics().lineStyle(5,0xffe4c4).lineBetween(25,24,48,47).lineBetween(25,47,48,24)
+                : drawLandscape(this,0,0,TILE,tool,{}).setPosition(38,48).setScale(.34);
+            if (tool === 'tarmac') sample.setPosition(38,36).setScale(.23);
+            if (tool === 'bush' || tool === 'flowers' || tool === 'fence') sample.setPosition(38,35);
+            row.add(sample);
+            row.add(this.add.text(70,14,LAND_LABELS[i],{
+                fontFamily:'Arial Black',fontSize:20,color:'#ffedcf'
+            }));
+            row.add(this.add.text(70,41,LAND_DETAILS[i],{
+                fontFamily:'Arial, sans-serif',fontSize:15,color:'#d4dfd0'
+            }));
+            list.add(row);
+            return bg;
+        });
+        // A dedicated clipped viewport works in both Canvas and WebGL.
+        // Keep only this list in it; the panel and controls stay on the HUD.
+        this.cameras.main.ignore(list);
+        this.streetHud.ignore(list);
+        const camera = this.cameras.add(LAND_LIST.x,LAND_LIST.y,LAND_LIST.w,LAND_LIST.h).setName('Landscape clip');
+        this.landscapeListCamera = camera;
+        this.landscapeListIgnore = obj => { if (obj !== list) camera.ignore(obj); };
+        this.children.list.forEach(this.landscapeListIgnore);
+        this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE,this.landscapeListIgnore);
+
+        const railX = x+w-12;
+        panel.add(this.add.rectangle(railX,LAND_LIST.y,5,LAND_LIST.h,0x101d1f,.65).setOrigin(.5,0));
+        this.landscapeThumb = this.add.rectangle(railX,LAND_LIST.y,5,LAND_LIST.h * LAND_LIST.h / (LAND_ITEMS.length*LAND_LIST.row),0xd6c59b)
+            .setOrigin(.5,0).setName('landscape-scroll-thumb');
+        panel.add(this.landscapeThumb);
+        const zone = this.add.zone(LAND_LIST.x+LAND_LIST.w/2,LAND_LIST.y+LAND_LIST.h/2,LAND_LIST.w,LAND_LIST.h)
+            .setScrollFactor(0).setInteractive();
+        zone.on('pointerdown',(pointer:Phaser.Input.Pointer,_x:number,_y:number,event:Phaser.Types.Input.EventData)=>{
+            if (this.buildTool !== 'landscaping') return;
+            event.stopPropagation();
+            this.landscapeDrag = { pointerId:pointer.id,y:pointer.y,initial:this.landscapeScroll,moved:false };
+        });
+        zone.on('wheel',(_pointer:Phaser.Input.Pointer,_dx:number,dy:number,_dz:number,event:Phaser.Types.Input.EventData)=>{
+            if (this.buildTool !== 'landscaping') return;
+            event.stopPropagation();
+            this.scrollLandscapeList(this.landscapeScroll+dy);
+        });
+        panel.add(zone);
+        this.landscapeApply = this.makeToolButton(x+72,590,'PLACE',()=>this.commitLandscapePreview()).setScale(.81);
+        this.landscapeApplyLabel = this.landscapeApply.getByName('build-button-label') as Phaser.GameObjects.Text;
+        const close = this.makeToolButton(x+207,590,'DONE',()=>this.exitRoadMode()).setScale(.81);
+        panel.add([this.landscapeApply,close]);
+        this.scrollLandscapeList(0);
+    }
+
+    private scrollLandscapeList (value: number)
+    {
+        this.landscapeScroll = Phaser.Math.Clamp(value,0,LAND_MAX_SCROLL);
+        this.landscapeList?.setY(-this.landscapeScroll);
+        this.landscapeThumb?.setY(LAND_LIST.y + (LAND_LIST.h - this.landscapeThumb.height) * this.landscapeScroll / LAND_MAX_SCROLL);
+    }
+
+    private dragLandscapeList (pointer: Phaser.Input.Pointer)
+    {
+        const drag = this.landscapeDrag;
+        if (!drag || drag.pointerId !== pointer.id || this.buildTool !== 'landscaping') return;
+        const shift = drag.y-pointer.y;
+        drag.moved ||= Math.abs(shift)>7;
+        if (drag.moved) this.scrollLandscapeList(drag.initial+shift);
+    }
+
+    private releaseLandscapeList (pointer: Phaser.Input.Pointer)
+    {
+        const drag = this.landscapeDrag;
+        if (!drag || drag.pointerId !== pointer.id) return;
+        this.landscapeDrag = null;
+        if (drag.moved || Math.abs(pointer.y-drag.y)>7 || this.buildTool !== 'landscaping') return;
+        if (pointer.x<LAND_LIST.x || pointer.x>LAND_LIST.x+LAND_LIST.w || pointer.y<LAND_LIST.y || pointer.y>=LAND_LIST.y+LAND_LIST.h) return;
+        const relative = pointer.y-LAND_LIST.y+this.landscapeScroll;
+        if (relative%LAND_LIST.row>=LAND_LIST.row-8) return;
+        const tool = LAND_ITEMS[Math.floor(relative/LAND_LIST.row)];
+        if (!tool) return;
+        this.pendingLandscape = null;
+        this.clearLandscapePreview();
+        this.landscapeTool = tool;
+        this.refreshBuildUi();
+    }
+
+    private disposeLandscapeViewport ()
+    {
+        if (this.landscapeListIgnore) this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE,this.landscapeListIgnore);
+        this.landscapeListIgnore = null;
+        if (this.landscapeListCamera) this.cameras.remove(this.landscapeListCamera);
+        this.landscapeListCamera = null;
+        this.landscapeList?.destroy();
+        this.landscapeList = null;
+        this.landscapeDrag = null;
     }
 
     //  A small pinned tool button — same scrollFactor gotcha as the DONE
@@ -672,6 +794,7 @@ export class Driving extends Scene
     {
         this.buildTool = tool === 'tunnel' && !tunnelsEnabled ? 'road' : tool;
         this.pendingLandscape = null;
+        this.landscapeDrag = null;
         this.clearLandscapePreview();
         this.refreshBuildUi();
     }
@@ -711,9 +834,14 @@ export class Driving extends Scene
         paint(this.roadToolDemolish, this.buildTool === 'demolish');
         const gardening = this.buildTool === 'landscaping';
         paint(this.landscapeTab, gardening);
-        this.landscapeButtons.forEach((button, i) => {
-            button.setVisible(gardening);
-            paint(button, (LANDSCAPE_TOOLS[i] ?? 'erase') === this.landscapeTool);
+        this.landscapePanel?.setVisible(gardening);
+        this.landscapeList?.setVisible(gardening);
+        this.landscapeButtons.forEach((bg, i) => {
+            const selected = LAND_ITEMS[i] === this.landscapeTool;
+            bg.clear().fillStyle(selected?0x43674d:0x314a4b)
+                .fillRoundedRect(2,2,LAND_LIST.w-5,LAND_LIST.row-10,11)
+                .lineStyle(selected?3:2,selected?0xf0d59a:0x162b2f)
+                .strokeRoundedRect(2,2,LAND_LIST.w-5,LAND_LIST.row-10,11);
         });
         const pending = gardening && this.pendingLandscape !== null;
         this.landscapeApply?.setVisible(pending);
@@ -721,7 +849,7 @@ export class Driving extends Scene
             this.landscapeApplyLabel?.setText(this.landscapeTool === 'erase' ? 'REMOVE' : 'PLACE');
             paint(this.landscapeApply, true);
         }
-        this.buildDone?.setPosition(pending ? 100 : 0, gardening ? 52 : 0);
+        this.buildDone?.setVisible(!gardening);
     }
 
     exitRoadMode ()
@@ -731,6 +859,7 @@ export class Driving extends Scene
         this.clearLandscapePreview();
         this.landscapeCursor?.destroy();
         this.landscapeCursor = null;
+        this.disposeLandscapeViewport();
         this.roadModeLayer?.destroy();
         this.roadModeLayer = null;
 
@@ -759,11 +888,11 @@ export class Driving extends Scene
         const gardening = this.buildTool === 'landscaping';
         return inRect(cx, 150, 670, 56)
             || [this.roadToolRoad, this.roadToolDemolish, this.landscapeTab,
-                ...(tunnelsEnabled ? [this.roadToolTunnel] : []),
-                ...(gardening ? this.landscapeButtons : [])]
+                ...(tunnelsEnabled ? [this.roadToolTunnel] : [])]
                 .some(button => button && inRect(button.x, button.y, 150, Number(button.getData('height')) || 56))
-            || (gardening && !!this.pendingLandscape && inRect(cx - 100, 367, 150, 56))
-            || inRect(cx + (gardening && this.pendingLandscape ? 100 : 0), gardening ? 367 : 315, 180, 72);
+            || (gardening
+                ? inRect(LAND_PANEL.x+LAND_PANEL.w/2, LAND_PANEL.y+LAND_PANEL.h/2, LAND_PANEL.w, LAND_PANEL.h)
+                : inRect(cx,315,180,72));
     }
 
     //  The dashboard sits below the camera viewport, so taps there never
