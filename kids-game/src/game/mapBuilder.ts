@@ -1,3 +1,6 @@
+import { drawComicStreetShop } from './comicStreetShop';
+import { drawComicYardWorkshop } from './comicYardWorkshop';
+import { drawComicLandmark } from './comicLandmarks';
 import { cottageFootprint, cottagePlot, drawStreetTerrain, drawStreetBuildSite, type StreetEdge } from './comicStreet';
 import { drawComicHouseRoof } from './comicHouse';
 import { COMIC_CENTRE_LINE, COMIC_KERB } from './comicRoadPalette';
@@ -951,7 +954,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         const colour = player ? ((scene.registry.get('carColour') as number) ?? fallback) : parseColour(colourName, fallback);
         const darker = Phaser.Display.Color.IntegerToColor(colour).darken(35).color;
 
-        const cottage = !sign && !shopType && !player && scene.textures.exists('seaside-cottage');
+        const cottage = !sign && !shopType && scene.textures.exists('seaside-cottage');
         const bordersRoad = (edge:StreetEdge) => {
             if(edge==='north'||edge==='south') {
                 const y=edge==='north'?row-1:row+h;
@@ -972,7 +975,17 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         if(cottage) {
             rect.setVisible(false);
             cottagePlot(scene,id,hx,hy,hw,hh,body,solid,access,colour);
+            if(player) {
+                const name=loadPlayerName().trim();
+                const label=scene.add.text(body.x,body.y+body.h/2+8,name ? name+"'s home" : 'Home',{
+                    fontFamily:'Arial, sans-serif',fontStyle:'bold',fontSize:17,color:'#fff4cf',
+                    stroke:'#4d3937',strokeThickness:4
+                }).setOrigin(.5).setScale(1,1/.75).setDepth(10+(body.y+body.h/2)/1000+.001);
+                if(label.width>hw-20)label.setScale((hw-20)/label.width,(hw-20)/label.width/.75);
+            }
         } else {
+            let fascia: {x:number;y:number}|null=null;
+            const streetShop = !!sign && shopType !== 'treat' && shopType !== 'petrol';
             const comicIceCream = map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat' && facing === 'south';
             if (comicIceCream)
             {
@@ -982,13 +995,22 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             {
                 drawComicPetrol(scene, hx, hy, hw, hh, facing, sign);
             }
+            else if(streetShop) {
+                const kind=shopType==='cafe'||shopType==='chippy'||shopType==='chinese'
+                    ? shopType : sells?.length || shopType==='grocery' ? 'grocery' : 'shop';
+                const frontage=drawComicStreetShop(scene,hx,hy,hw,hh,kind,facing);
+                frontage.art.setDepth(10+(hy+hh/2)/1000).setData('houseId',id);
+                rect.setVisible(false);
+                fascia=frontage;
+            }
 
             if (sign && shopType !== 'petrol')
             {
-                scene.add.text(hx - (comicIceCream ? 4 : 0), hy + (comicIceCream ? 18 : 0), sign, {
-                    fontFamily: 'Arial Black', fontSize: comicIceCream ? 18 : 20, color: comicIceCream ? '#252032' : '#ffffff',
+                const label=scene.add.text(fascia?.x ?? (hx - (comicIceCream ? 4 : 0)), fascia?.y ?? (hy + (comicIceCream ? 18 : 0)), sign, {
+                    fontFamily: 'Arial Black', fontSize: fascia ? 16 : comicIceCream ? 18 : 20, color: comicIceCream ? '#252032' : '#ffffff',
                     stroke: '#000000', strokeThickness: comicIceCream ? 0 : 4, align: 'center'
-                }).setOrigin(0.5);
+                }).setOrigin(0.5).setData('houseId',id);
+                if(fascia)label.setDepth(10+(hy+hh/2)/1000+.0001).setScale(Math.min(1,(hw-46)/label.width),1);
             }
             else if (!player && shopType !== 'petrol')
             {
@@ -996,7 +1018,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             }
 
             //  Front door on the facing side
-            if (facing && !comicIceCream && shopType !== 'petrol')
+            if (facing && !comicIceCream && !streetShop && shopType !== 'petrol')
             {
                 const veryDark = Phaser.Display.Color.IntegerToColor(colour).darken(60).color;
 
@@ -1201,92 +1223,15 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         const cx = (col + w / 2) * TILE;
         const cy = (row + h / 2) * TILE;
 
-        if (kind === 'clock-tower')
-        {
-            const body = scene.add.rectangle(cx, cy + 20, 70, 130, 0x90a4ae);
-            body.setStrokeStyle(4, 0x546e7a);
-            body.setName(id);
-            solid(body);
+        // Maintain the original per-landmark collision and ID. The new
+        // render layers don't change navigation, build tiles or animations.
+        const hit=kind==='clock-tower'?[cy+20,70,130]:
+            kind==='windmill'?[cy+40,56,120]:
+            kind==='pier'?[cy,w*TILE-40,h*TILE-20]:
+            [cy+50-3*26,50-3*4,26];
 
-            //  Roof: local points non-negative, so the shape's origin is its
-            //  own bounding-box centre — offsetting y here lands its flat
-            //  bottom edge exactly on the body's top edge
-            const roof = scene.add.triangle(cx, cy - 70, 0, 50, 90, 50, 45, 0, 0x795548);
-            roof.setStrokeStyle(3, 0x4e342e);
-
-            scene.add.circle(cx, cy - 35, 26, 0xffffff).setStrokeStyle(4, 0x263238);
-            scene.add.rectangle(cx, cy - 44, 4, 14, 0x263238);
-            scene.add.rectangle(cx + 6, cy - 35, 14, 4, 0x263238);
-        }
-        else if (kind === 'windmill')
-        {
-            const body = scene.add.rectangle(cx, cy + 40, 56, 120, 0xefebe9);
-            body.setStrokeStyle(4, 0xbcaaa4);
-            body.setName(id);
-            solid(body);
-
-            const hub = scene.add.circle(0, 0, 11, 0x5d4037);
-            const parts: Phaser.GameObjects.GameObject[] = [ hub ];
-
-            for (const angle of [ 0, 90 ])
-            {
-                const blade = scene.add.rectangle(0, 0, 16, 100, 0xd84315);
-                blade.setStrokeStyle(2, 0x8d2f0f);
-                blade.setRotation(Phaser.Math.DegToRad(angle));
-                parts.push(blade);
-            }
-
-            //  A slow continuous spin, matching the game's small delight
-            //  touches (bouncing labels, wobbling gauges)
-            const spinner = scene.add.container(cx, cy - 60, parts);
-            scene.tweens.add({ targets: spinner, angle: 360, duration: 8000, repeat: -1, ease: 'Linear' });
-        }
-        else if (kind === 'pier')
-        {
-            const pw = w * TILE - 40;
-            const ph = h * TILE - 20;
-
-            const deck = scene.add.rectangle(cx, cy, pw, ph, 0x8d6e63);
-            deck.setStrokeStyle(4, 0x5d4037);
-            deck.setName(id);
-            solid(deck);
-
-            for (let i = 1; i < h; i++)
-            {
-                scene.add.rectangle(cx, row * TILE + i * TILE, pw - 10, 6, 0x5d4037);
-            }
-
-            scene.add.rectangle(cx - pw / 2 + 8, cy, 6, ph, 0x6d4c41);
-            scene.add.rectangle(cx + pw / 2 - 8, cy, 6, ph, 0x6d4c41);
-        }
-        else if (kind === 'lighthouse')
-        {
-            const stripeH = 26;
-            const stripeColours = [ 0xef5350, 0xffffff, 0xef5350, 0xffffff ];
-
-            stripeColours.forEach((colour, i) => {
-
-                const sy = cy + 50 - i * stripeH;
-                const stripe = scene.add.rectangle(cx, sy, 50 - i * 4, stripeH, colour);
-                stripe.setStrokeStyle(2, 0x263238);
-
-                if (i === stripeColours.length - 1)
-                {
-                    stripe.setName(id);
-                    solid(stripe);
-                }
-
-            });
-
-            const lanternY = cy + 50 - stripeColours.length * stripeH - 14;
-            scene.add.rectangle(cx, lanternY, 30, 24, 0x37474f);
-
-            //  A slow blinking beacon
-            const light = scene.add.circle(cx, lanternY - 4, 10, 0xffeb3b);
-            scene.tweens.add({ targets: light, alpha: 0.35, duration: 900, yoyo: true, repeat: -1 });
-
-            scene.add.ellipse(cx, lanternY - 20, 34, 14, 0x37474f);
-        }
+        solid(scene.add.rectangle(cx,hit[0],hit[1],hit[2]).setName(id).setVisible(false));
+        drawComicLandmark(scene,id,kind,cx,cy,w*TILE-40,h*TILE-20);
     };
 
     //  Draw everything the data pass decided on
@@ -1445,18 +1390,28 @@ function drawYard (scene: Scene, obj: MapObject, tileAt: (c: number, r: number) 
     const pw = w * TILE - 16;
     const ph = h * TILE - 16;
 
-    //  Gravel surface with a fence border
-    scene.add.rectangle(x, y, pw, ph, 0xbcaaa4).setStrokeStyle(6, 0x6d4c41);
-
-    for (let px = x - pw / 2 + 20; px < x + pw / 2; px += 60)
-    {
-        scene.add.rectangle(px, y - ph / 2 + 4, 10, 14, 0x8d6e63);
-        scene.add.rectangle(px, y + ph / 2 - 4, 10, 14, 0x8d6e63);
+    // Open gravel parking with short fence rails. Keep vehicle slots and
+    // the road approach exactly where they were.
+    const left=x-pw/2,right=x+pw/2,top=y-ph/2,bottom=y+ph/2;
+    const art=scene.add.graphics().setName('comic-builders-yard-parking');
+    art.fillStyle(0x77634e,.3).fillRoundedRect(left+7,top+6,pw,ph,12);
+    art.fillStyle(0xb3a084).fillRoundedRect(left,top,pw,ph,11);
+    for(let i=0;i<530;i++){
+        const px=left+8+((i*157)%Math.max(1,pw-16)),py=top+8+((i*131)%Math.max(1,ph-16));
+        art.fillStyle(i%2?0xe0cba2:0x786750,.28).fillEllipse(px,py,2+i%6,1+i%3);
     }
-
-    scene.add.text(x, y - ph / 2 - 24, '🏗️ YARD', {
-        fontFamily: 'Arial Black', fontSize: 30, color: '#ffffff', stroke: '#5d4037', strokeThickness: 6
-    }).setOrigin(0.5);
+    for(const py of [top+8,bottom-8]) {
+        const fence=[ [left+13,left+pw*.34], [left+pw*.63,right-13] ];
+        for(const [l,r] of fence){
+            art.lineStyle(7,0x6d5545).lineBetween(l,py,r,py);
+            art.lineStyle(3,0xe3cba1).lineBetween(l,py-4,r,py-4);
+            for(let px=l;px<=r;px+=44) {
+                art.fillStyle(0x765744).fillRoundedRect(px-4,py-12,9,19,2);
+                art.fillStyle(0xd9bc92).fillEllipse(px,py-12,9,5);
+            }
+        }
+    }
+    drawComicYardWorkshop(scene,x,y,pw,ph);
 
     //  Find a road tile touching the yard to drive out onto, and face away
     //  from the yard so he pulls onto the road rather than back into it

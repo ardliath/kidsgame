@@ -785,6 +785,8 @@ export class Driving extends Scene
         //  Instant feedback: fade the landmark's named solid shape out now
         //  (proper building-site dirt/stakes come on the rebuild)
         const shape = this.children.list.find(o => o.name === landmark.id) as Phaser.GameObjects.Rectangle | undefined;
+        const layers = this.children.list.filter(o => o.getData('landmarkId') === landmark.id);
+        if (layers.length) this.tweens.add({ targets: layers, alpha: 0, duration: 220 });
 
         if (shape)
         {
