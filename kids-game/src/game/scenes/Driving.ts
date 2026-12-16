@@ -138,6 +138,8 @@ export class Driving extends Scene
     actionBubble: Phaser.GameObjects.Container;
     bubbleBg: Phaser.GameObjects.Rectangle;
     bubbleLabel: Phaser.GameObjects.Text;
+    private bubblePlacard: Phaser.GameObjects.Graphics;
+    private bubblePaint = '';
     bubbleTarget: ActionTarget | null = null;
     transitioning = false;
     sceneData: DrivingData = {};
@@ -1174,14 +1176,17 @@ export class Driving extends Scene
 
     createActionBubble ()
     {
-        this.bubbleBg = this.add.rectangle(0, 0, 170, 56, 0xffeb3b);
-        this.bubbleBg.setStrokeStyle(5, 0x795548);
+        // Keep the original 170×56 local hit area; the tail and shadow are decorative.
+        this.bubbleBg = this.add.rectangle(0, 0, 170, 56);
+        this.bubblePlacard = this.add.graphics().setName('comic-action-placard');
+        this.bubblePaint = '';
+        this.paintActionPlacard(0xffeb3b, 0x795548);
 
         this.bubbleLabel = this.add.text(0, 0, 'BUILD', {
-            fontFamily: 'Arial Black', fontSize: 28, color: '#5d4037'
+            fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 27, color: '#252032'
         }).setOrigin(0.5);
 
-        this.actionBubble = this.add.container(0, 0, [ this.bubbleBg, this.bubbleLabel ]);
+        this.actionBubble = this.add.container(0, 0, [ this.bubbleBg, this.bubblePlacard, this.bubbleLabel ]);
         this.actionBubble.setDepth(100);
         this.actionBubble.setVisible(false);
 
@@ -1194,6 +1199,25 @@ export class Driving extends Scene
 
         });
     }
+
+    private paintActionPlacard (fill: number, accent: number)
+    {
+        const paint = `${fill}:${accent}`;
+        if (paint === this.bubblePaint) return;
+        this.bubblePaint = paint;
+
+        const art = this.bubblePlacard.clear();
+        const ink = 0x252032;
+        art.fillStyle(ink, 0.55).fillRoundedRect(-80, -24, 165, 55, 10);
+        art.fillStyle(fill).fillTriangle(-10, 24, 15, 24, 2, 37);
+        art.lineStyle(3, ink).strokeTriangle(-10, 24, 15, 24, 2, 37);
+        art.fillStyle(fill).fillRoundedRect(-84, -28, 168, 56, 10);
+        art.lineStyle(3, ink).strokeRoundedRect(-84, -28, 168, 56, 10);
+        art.fillStyle(fill).fillRect(-9, 25, 23, 5);
+        art.lineStyle(2, accent, 0.85).lineBetween(-73, 19, 73, 19);
+        art.lineStyle(2, 0xfff4df, 0.82).lineBetween(-70, -20, 70, -20);
+    }
+
 
     updateActionBubble (time: number)
     {
@@ -1305,69 +1329,58 @@ export class Driving extends Scene
 
             if (t.kind === 'build')
             {
-                this.bubbleBg.setFillStyle(0xffeb3b);
-                this.bubbleBg.setStrokeStyle(5, 0x795548);
-                this.bubbleLabel.setText('BUILD').setColor('#5d4037');
+                this.paintActionPlacard(0xffeb3b, 0x795548);
+                this.bubbleLabel.setText('BUILD');
             }
             else if (t.kind === 'visit')
             {
-                this.bubbleBg.setFillStyle(0xe1f5fe);
-                this.bubbleBg.setStrokeStyle(5, 0x0277bd);
-                this.bubbleLabel.setText('VISIT').setColor('#01579b');
+                this.paintActionPlacard(0xe1f5fe, 0x0277bd);
+                this.bubbleLabel.setText('VISIT');
             }
             else if (t.kind === 'swap')
             {
-                this.bubbleBg.setFillStyle(0xffe0b2);
-                this.bubbleBg.setStrokeStyle(5, 0xe65100);
-                this.bubbleLabel.setText('DRIVE').setColor('#e65100');
+                this.paintActionPlacard(0xffe0b2, 0xe65100);
+                this.bubbleLabel.setText('DRIVE');
             }
             else if (t.kind === 'pickup')
             {
-                this.bubbleBg.setFillStyle(0xffccbc);
-                this.bubbleBg.setStrokeStyle(5, 0xbf360c);
-                this.bubbleLabel.setText('PICKUP').setColor('#bf360c');
+                this.paintActionPlacard(0xffccbc, 0xbf360c);
+                this.bubbleLabel.setText('PICKUP');
             }
             else if (t.kind === 'deliver')
             {
-                this.bubbleBg.setFillStyle(0xc5e1a5);
-                this.bubbleBg.setStrokeStyle(5, 0x33691e);
-                this.bubbleLabel.setText('DELIVER').setColor('#1b5e20');
+                this.paintActionPlacard(0xc5e1a5, 0x33691e);
+                this.bubbleLabel.setText('DELIVER');
             }
             else if (t.kind === 'refuel')
             {
-                this.bubbleBg.setFillStyle(0xfff9c4);
-                this.bubbleBg.setStrokeStyle(5, 0xf9a825);
-                this.bubbleLabel.setText('FUEL').setColor('#f57f17');
+                this.paintActionPlacard(0xfff9c4, 0xf9a825);
+                this.bubbleLabel.setText('FUEL');
             }
             else if (t.house.shopType === 'treat')
             {
-                this.bubbleBg.setFillStyle(0xfce4ec);
-                this.bubbleBg.setStrokeStyle(5, 0xd81b60);
-                this.bubbleLabel.setText('TREAT').setColor('#880e4f');
+                this.paintActionPlacard(0xfce4ec, 0xd81b60);
+                this.bubbleLabel.setText('TREAT');
             }
             else if (t.house.shopType === 'cafe')
             {
-                this.bubbleBg.setFillStyle(0xd7ccc8);
-                this.bubbleBg.setStrokeStyle(5, 0x5d4037);
-                this.bubbleLabel.setText('CAFÉ').setColor('#4e342e');
+                this.paintActionPlacard(0xd7ccc8, 0x5d4037);
+                this.bubbleLabel.setText('CAFÉ');
             }
             else if (t.house.shopType === 'chippy')
             {
-                this.bubbleBg.setFillStyle(0xffe0b2);
-                this.bubbleBg.setStrokeStyle(5, 0xe65100);
-                this.bubbleLabel.setText('CHIPPY').setColor('#e65100');
+                this.paintActionPlacard(0xffe0b2, 0xe65100);
+                this.bubbleLabel.setText('CHIPPY');
             }
             else if (t.house.shopType === 'chinese')
             {
-                this.bubbleBg.setFillStyle(0xffcdd2);
-                this.bubbleBg.setStrokeStyle(5, 0xb71c1c);
-                this.bubbleLabel.setText('TAKEAWAY').setColor('#b71c1c');
+                this.paintActionPlacard(0xffcdd2, 0xb71c1c);
+                this.bubbleLabel.setText('TAKEAWAY');
             }
             else
             {
-                this.bubbleBg.setFillStyle(0xc8e6c9);
-                this.bubbleBg.setStrokeStyle(5, 0x2e7d32);
-                this.bubbleLabel.setText('SHOP').setColor('#1b5e20');
+                this.paintActionPlacard(0xc8e6c9, 0x2e7d32);
+                this.bubbleLabel.setText('SHOP');
             }
 
             this.actionBubble.setVisible(true);

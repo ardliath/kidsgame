@@ -1,3 +1,4 @@
+import { comicNav } from '../comicNav';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { DASH_HEIGHT, DASH_TOP, GAME_WIDTH } from '../layout';
@@ -317,89 +318,35 @@ export class Dashboard extends Scene
 
     createSettingsCog ()
     {
-        const parts: Phaser.GameObjects.GameObject[] = [
-            this.add.circle(0, 0, 36, 0x102027, 0.45)
-        ];
-
-        //  Four bars through the centre make eight cog teeth
-        for (let i = 0; i < 4; i++)
-        {
-            const tooth = this.add.rectangle(0, 0, 11, 60, 0xcfd8dc);
-            tooth.setRotation(i * Math.PI / 4);
-            parts.push(tooth);
-        }
-
-        parts.push(this.add.circle(0, 0, 22, 0xcfd8dc));
-        parts.push(this.add.circle(0, 0, 9, 0x102027));
-
-        this.add.container(GAME_WIDTH - 50, 50, parts);
+        this.add.container(GAME_WIDTH - 50, 50, [ comicNav(this, 'settings') ]);
 
         this.add.zone(GAME_WIDTH - 50, 50, 90, 90).setInteractive().on('pointerdown', () => this.openOptions());
     }
 
     createMapButton ()
     {
-        const parts: Phaser.GameObjects.GameObject[] = [
-            this.add.circle(0, 0, 36, 0x102027, 0.45)
-        ];
-
-        //  A little folded map with a location pin
-        parts.push(this.add.rectangle(0, 0, 44, 34, 0xcfd8dc).setStrokeStyle(3, 0x455a64));
-        parts.push(this.add.rectangle(-8, 0, 3, 34, 0x90a4ae));
-        parts.push(this.add.rectangle(9, 0, 3, 34, 0x90a4ae));
-        parts.push(this.add.circle(4, -3, 6, 0xef5350));
-        parts.push(this.add.triangle(4, 6, 0, 0, 12, 0, 6, 10, 0xef5350));
-
-        this.add.container(GAME_WIDTH - 140, 50, parts);
+        this.add.container(GAME_WIDTH - 140, 50, [ comicNav(this, 'map') ]);
 
         this.add.zone(GAME_WIDTH - 140, 50, 90, 90).setInteractive().on('pointerdown', () => this.openMap());
     }
 
     createYardButton ()
     {
-        const parts: Phaser.GameObjects.GameObject[] = [
-            this.add.circle(0, 0, 36, 0x102027, 0.45)
-        ];
-
-        //  A builder's hard hat
-        parts.push(this.add.rectangle(0, 8, 52, 10, 0xfdd835).setStrokeStyle(2, 0xf9a825));
-        parts.push(this.add.ellipse(0, 2, 34, 30, 0xfdd835).setStrokeStyle(2, 0xf9a825));
-        parts.push(this.add.rectangle(0, -6, 8, 18, 0xf9a825));
-
-        this.add.container(GAME_WIDTH - 230, 50, parts);
+        this.add.container(GAME_WIDTH - 230, 50, [ comicNav(this, 'yard') ]);
 
         this.add.zone(GAME_WIDTH - 230, 50, 90, 90).setInteractive().on('pointerdown', () => this.openYard());
     }
 
     createDeliveryButton ()
     {
-        const parts: Phaser.GameObjects.GameObject[] = [
-            this.add.circle(0, 0, 36, 0x102027, 0.45)
-        ];
-
-        //  A parcel box with crossed tape
-        parts.push(this.add.rectangle(0, 0, 42, 34, 0x8d6e63).setStrokeStyle(3, 0x4e342e));
-        parts.push(this.add.rectangle(0, 0, 6, 34, 0xd7ccc8));
-        parts.push(this.add.rectangle(0, 0, 42, 6, 0xd7ccc8));
-
-        this.deliveryIcon = this.add.container(GAME_WIDTH - 320, 50, parts);
+        this.deliveryIcon = this.add.container(GAME_WIDTH - 320, 50, [ comicNav(this, 'delivery') ]);
 
         this.add.zone(GAME_WIDTH - 320, 50, 90, 90).setInteractive().on('pointerdown', () => this.openDelivery());
     }
 
     createRoadButton ()
     {
-        const parts: Phaser.GameObjects.GameObject[] = [
-            this.add.circle(0, 0, 36, 0x102027, 0.45)
-        ];
-
-        //  A little grey road tile with a centre dash and a green "+"
-        parts.push(this.add.rectangle(0, 2, 34, 44, 0x555555).setStrokeStyle(2, 0x9e9e9e));
-        parts.push(this.add.rectangle(0, 2, 6, 14, 0xffffff));
-        parts.push(this.add.rectangle(14, -16, 20, 7, 0x9ccc65));
-        parts.push(this.add.rectangle(14, -16, 7, 20, 0x9ccc65));
-
-        this.add.container(GAME_WIDTH - 410, 50, parts);
+        this.add.container(GAME_WIDTH - 410, 50, [ comicNav(this, 'road') ]);
 
         this.add.zone(GAME_WIDTH - 410, 50, 90, 90).setInteractive().on('pointerdown', () => {
 
