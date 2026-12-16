@@ -1,59 +1,61 @@
+import { Math as PhaserMath } from 'phaser';
 import type { Scene } from 'phaser';
 
 const INK = 0x252032;
 const CREAM = 0xffedce;
 const CORAL = 0xe48076;
-const MINT = 0xa8d6c3;
 
-/** Only street art. The map retains the original footprint, sign and door hit logic. */
+/** Street art only: the map still owns the building body and interaction. */
 export function drawComicShopfront (scene: Scene, x: number, y: number, width: number, height: number)
 {
-    const art = scene.add.graphics().setName('comic-ice-cream-shopfront');
+    const art = scene.add.graphics({ x, y }).setName('comic-ice-cream-shopfront');
     const w = width / 2;
     const h = height / 2;
-    const top = y - h + 7;
-    const bottom = y + h - 6;
-    const left = x - w + 7;
-    const right = x + w - 7;
-    art.fillStyle(CREAM).fillRoundedRect(left, top, right - left, bottom - top, 10);
-    art.lineStyle(5, INK).strokeRoundedRect(left, top, right - left, bottom - top, 10);
+    const left = -w + 5;
+    const right = w - 5;
+    const north = -h + 5;
+    const front = h - 4;
+    const poly = (xy: [number, number][], colour: number, stroke = 0) => {
+        const points = xy.map(([ a, b ]) => new PhaserMath.Vector2(a, b));
+        art.fillStyle(colour).fillPoints(points, true);
+        if (stroke) art.lineStyle(stroke, INK).strokePoints(points, true);
+    };
 
-    // Little roof panel and inset trim, repeated in the shop's counter palette.
-    art.fillStyle(MINT).fillRoundedRect(left + 8, top + 9, right - left - 16, 46, 7);
-    art.lineStyle(3, INK).strokeRoundedRect(left + 8, top + 9, right - left - 16, 46, 7);
-    art.lineStyle(2, CREAM, 0.75);
-    for (let xx = left + 25; xx <= right - 24; xx += 27) art.lineBetween(xx, top + 13, xx - 3, top + 47);
+    // Contact shadow, standing-seam roof and a narrow lit wall under the eaves.
+    art.fillStyle(0x252032, 0.25).fillRoundedRect(left + 8, north + 7, width - 8, height - 3, 4);
+    poly([[left, 8], [right - 13, 8], [right - 13, front], [left, front]], 0xf4dbb5, 4);
+    poly([[right - 13, 8], [right, -2], [right, front - 10], [right - 13, front]], 0xb8997e, 4);
+    poly([[left, 27], [right - 13, 27], [right - 13, 34], [left, 34]], 0xbc9d81);
 
-    // Cream and coral awning; the existing ICE CREAM sign sits above it.
-    const awningX = x - 120;
-    const awningY = y + 17;
-    art.fillStyle(INK).fillRoundedRect(awningX - 3, awningY - 3, 246, 37, 5);
+    // Roof ridge and opposing broad planes. Highlights follow the seam direction.
+    poly([[left, north + 5], [right - 16, north + 5], [right - 29, -44], [left + 27, -44]], 0x85bcb0, 3);
+    poly([[left, 8], [left + 27, -44], [right - 29, -44], [right, 8]], 0x56938b, 4);
+    poly([[right - 16, north + 5], [right, 8], [right - 29, -44]], 0x4c827a, 3);
+    art.lineStyle(2, 0xc1e2ce, 0.7);
+    for (let seam = left + 42; seam < right - 47; seam += 32)
+    {
+        art.lineBetween(seam, -41, seam - 8, 5);
+        art.lineBetween(seam, -47, seam + 6, north + 8);
+    }
+    art.lineStyle(5, INK).lineBetween(left, 8, right, 8);
+    art.lineStyle(2, 0xc1e2ce).lineBetween(left + 28, -44, right - 29, -44);
+
+    // Glazing and door appear beneath the projecting awning, not on the roof.
+    for (const xx of [-88, 78])
+    {
+        art.fillStyle(0x4a747a).fillRect(xx - 41, 49, 82, 23);
+        art.lineStyle(3, INK).strokeRect(xx - 41, 49, 82, 23);
+        art.lineStyle(2, 0xc9ece8).lineBetween(xx - 33, 67, xx - 19, 51).lineBetween(xx, 50, xx, 71);
+    }
+    art.fillStyle(0x426f72).fillRect(-20, 47, 40, front - 47);
+    art.lineStyle(3, INK).strokeRect(-20, 47, 40, front - 47);
+    art.fillStyle(0xa3d1c9).fillRect(-14, 51, 28, 14);
+    art.fillStyle(0xe4bb65).fillCircle(11, 73, 2.5);
+    art.fillStyle(0x252032, 0.3).fillRect(-132, 48, 252, 7);
     for (let i = 0; i < 12; i++)
     {
-        const xx = awningX + 20 * i;
-        art.fillStyle(i % 2 ? CREAM : CORAL).fillRect(xx, awningY, 20, 23).fillCircle(xx + 10, awningY + 22, 10);
+        const tx = -130 + 21 * i;
+        poly([[tx, 36], [tx + 21, 36], [tx + 21, 49], [tx, 49]], i % 2 ? CREAM : CORAL);
     }
-    art.lineStyle(2, INK, 0.65).lineBetween(awningX, awningY + 22, awningX + 240, awningY + 22);
-
-    // Windows frame the existing door, which the map draws above this layer.
-    for (const xx of [x - 78, x + 78])
-    {
-        art.fillStyle(0x80b1b4).fillRoundedRect(xx - 32, y + 51, 64, 22, 5);
-        art.lineStyle(3, INK).strokeRoundedRect(xx - 32, y + 51, 64, 22, 5);
-        art.lineStyle(2, CREAM, 0.85);
-        art.lineBetween(xx - 22, y + 66, xx - 9, y + 56);
-        art.lineBetween(xx - 15, y + 67, xx - 2, y + 58);
-    }
-
-    // Roof decals read as ice cream without cluttering the centre text.
-    for (const [ xx, scoop ] of [[x - 142, CORAL], [x + 142, MINT]])
-    {
-        art.fillStyle(0xdab17d).fillTriangle(xx - 10, y - 5, xx + 10, y - 5, xx, y + 17);
-        art.lineStyle(3, INK).strokeTriangle(xx - 10, y - 5, xx + 10, y - 5, xx, y + 17);
-        art.fillStyle(scoop).fillCircle(xx, y - 10, 11);
-        art.strokeCircle(xx, y - 10, 11);
-        art.fillStyle(CREAM).fillCircle(xx - 4, y - 14, 2);
-    }
-
-    return art;
+    art.lineStyle(2, INK).strokeRect(-130, 36, 252, 13);
 }

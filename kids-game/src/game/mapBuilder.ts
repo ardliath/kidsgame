@@ -954,29 +954,30 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         rect.setName(id);
         rect.setData('houseId', id);
 
-        if (map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat')
+        const comicIceCream = map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat' && facing === 'south';
+        if (comicIceCream)
         {
             drawComicShopfront(scene, hx, hy, hw, hh);
         }
         else if (shopType === 'petrol')
         {
-            drawComicPetrol(scene, hx, hy, hw, hh, facing);
+            drawComicPetrol(scene, hx, hy, hw, hh, facing, sign);
         }
 
-        if (sign)
+        if (sign && shopType !== 'petrol')
         {
-            scene.add.text(hx, hy, sign, {
-                fontFamily: 'Arial Black', fontSize: 20, color: '#ffffff',
-                stroke: '#000000', strokeThickness: 4, align: 'center'
+            scene.add.text(hx - (comicIceCream ? 4 : 0), hy + (comicIceCream ? 18 : 0), sign, {
+                fontFamily: 'Arial Black', fontSize: comicIceCream ? 18 : 20, color: comicIceCream ? '#252032' : '#ffffff',
+                stroke: '#000000', strokeThickness: comicIceCream ? 0 : 4, align: 'center'
             }).setOrigin(0.5);
         }
-        else if (!player)
+        else if (!player && shopType !== 'petrol')
         {
             drawComicHouseRoof(scene, hx, hy, hw, hh, colour);
         }
 
         //  Front door on the facing side
-        if (facing)
+        if (facing && !comicIceCream && shopType !== 'petrol')
         {
             const veryDark = Phaser.Display.Color.IntegerToColor(colour).darken(60).color;
 
