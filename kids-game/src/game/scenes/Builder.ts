@@ -1,3 +1,5 @@
+import { drawBuilderBackdrop, drawDigGrass, drawDugTrenchTile, stoneColour } from '../comicBuilder';
+import { cottagePaintTexture, cottageTrimColour } from '../comicStreet';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
@@ -72,10 +74,12 @@ export class Builder extends Scene
 
     dirtTiles: DirtTile[] = [];
     allDigRects: Phaser.GameObjects.Rectangle[] = [];
-    digBackground: Phaser.GameObjects.Rectangle | null = null;
+    digBackground: Phaser.GameObjects.Container | null = null;
+    trenchArt: Phaser.GameObjects.Graphics[] = [];
     dugCount = 0;
 
-    bricks: Phaser.GameObjects.Rectangle[] = [];
+    masonry: Phaser.GameObjects.GameObject[] = [];
+    paintedCottage: Phaser.GameObjects.Image | null = null;
     brickSlots: BrickSlot[] = [];
     pulseTweens: Map<string, Phaser.Tweens.Tween> = new Map();
     totalPieces = 0;
@@ -104,7 +108,9 @@ export class Builder extends Scene
         this.allDigRects = [];
         this.digBackground = null;
         this.dugCount = 0;
-        this.bricks = [];
+        this.masonry = [];
+        this.trenchArt = [];
+        this.paintedCottage = null;
         this.brickSlots = [];
         this.pulseTweens.clear();
         this.totalPieces = 0;
@@ -117,17 +123,17 @@ export class Builder extends Scene
 
         //  Digging is a top-down look at the plot, so it's grass all the
         //  way to every edge — no sky until we stand the wall up afterwards
-        this.digBackground = this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x7cb342);
+        this.digBackground = drawDigGrass(this,GAME_WIDTH,GAME_HEIGHT);
 
         this.instruction = this.add.text(CX, 90, 'Dig out the foundations!', {
             fontFamily: 'Arial Black', fontSize: 44, color: '#ffffff',
-            stroke: '#00000', strokeThickness: 8
+            stroke: '#503d39', strokeThickness: 7
         }).setOrigin(0.5);
 
         //  Quit button
-        this.add.circle(GAME_WIDTH - 60, 60, 30, 0xef5350).setStrokeStyle(4, 0x8e0000);
+        this.add.circle(GAME_WIDTH - 60, 60, 30, 0xffe9bd).setStrokeStyle(4, 0x503d39);
         this.add.text(GAME_WIDTH - 60, 60, 'X', {
-            fontFamily: 'Arial Black', fontSize: 28, color: '#ffffff'
+            fontFamily: 'Arial Black', fontSize: 28, color: '#503d39'
         }).setOrigin(0.5);
         this.add.zone(GAME_WIDTH - 60, 60, 90, 90).setInteractive().on('pointerdown', () => this.cancel());
 
@@ -159,8 +165,8 @@ export class Builder extends Scene
                 const x = left + col * DIG_TILE + DIG_TILE / 2;
                 const y = top + row * DIG_TILE + DIG_TILE / 2;
 
-                const rect = this.add.rectangle(x, y, DIG_TILE - 6, DIG_TILE - 6, 0x7cb342);
-                rect.setStrokeStyle(3, 0x33691e);
+                const rect = this.add.rectangle(x, y, DIG_TILE - 6, DIG_TILE - 6, 0xf6eac8, 0.13);
+                rect.setStrokeStyle(3, 0xfcf0c8, .77);
                 rect.setInteractive();
                 this.allDigRects.push(rect);
 
@@ -181,8 +187,10 @@ export class Builder extends Scene
 
         tile.dug = true;
         tile.rect.disableInteractive();
-        tile.rect.setFillStyle(0x6d4c41);
-        tile.rect.setStrokeStyle(3, 0x4e342e);
+        tile.rect.setAlpha(0);
+        const corner=Math.abs(tile.rect.x-CX)>DIG_TILE && Math.abs(tile.rect.y-DIG_CENTRE_Y)>DIG_TILE;
+        const soil=drawDugTrenchTile(this,tile.rect.x,tile.rect.y,DIG_TILE,corner);
+        this.trenchArt.push(soil);
 
         this.tweens.add({ targets: tile.rect, scaleX: 0.85, scaleY: 0.85, duration: 100, yoyo: true });
 
@@ -196,6 +204,8 @@ export class Builder extends Scene
             }
 
             this.allDigRects = [];
+            this.trenchArt.forEach(piece=>piece.destroy());
+            this.trenchArt=[];
 
             this.digBackground?.destroy();
             this.digBackground = null;
@@ -211,17 +221,13 @@ export class Builder extends Scene
     //  button) since it's added well after them.
     buildFrontBackdrop ()
     {
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x81d4fa).setDepth(-10);
-        this.add.circle(150, 130, 60, 0xffeb3b).setDepth(-10);
-        this.add.ellipse(1000, 150, 220, 70, 0xffffff).setDepth(-10);
-        this.add.ellipse(880, 190, 160, 50, 0xffffff).setDepth(-10);
-        this.add.rectangle(CX, (GROUND_Y + GAME_HEIGHT) / 2, GAME_WIDTH, GAME_HEIGHT - GROUND_Y, 0x7cb342).setDepth(-10);
+        drawBuilderBackdrop(this,GAME_WIDTH,GAME_HEIGHT,GROUND_Y);
     }
 
     startBricks ()
     {
         //  Concrete pours into the trench
-        const concrete = this.add.rectangle(CX, GROUND_Y - 12, BRICK_COLS * BRICK_W + 16, 0, 0xbdbdbd);
+        const concrete = this.add.rectangle(CX, GROUND_Y - 12, BRICK_COLS * BRICK_W + 16, 0, 0xa99a80);
         this.tweens.add({ targets: concrete, height: 32, displayHeight: 32, duration: 300 });
 
         this.instruction.setText('Lay the bricks!');
@@ -377,15 +383,22 @@ export class Builder extends Scene
 
         slot.rect.destroy();
 
-        const colour = NAMED_COLOURS[this.chosenColour];
-        const darker = Phaser.Display.Color.IntegerToColor(colour).darken(35).color;
+        const colour = stoneColour(slot.row,slot.index);
+        const darker = 0xa58a66;
 
         const brick = this.add.rectangle(slot.x, this.brickY(slot.row), slot.width - 8, BRICK_H - 8, colour);
         brick.setStrokeStyle(4, darker);
         brick.setScale(0);
         this.tweens.add({ targets: brick, scaleX: 1, scaleY: 1, duration: 140, ease: 'Back.Out' });
 
-        this.bricks.push(brick);
+        this.masonry.push(brick);
+        const finish=this.add.graphics().setName('comic-builder-stone-grain');
+        const left=slot.x-slot.width/2+7, top=this.brickY(slot.row)-BRICK_H/2+8;
+        finish.lineStyle(2,0xffe8be,.8).lineBetween(left+2,top+2,slot.x+slot.width/2-9,top+2);
+        finish.lineStyle(2,0x886b50,.48).lineBetween(left+2,top+BRICK_H-18,slot.x+slot.width/2-9,top+BRICK_H-18);
+        for(let i=0;i<7;i++)finish.fillStyle(i%2?0x967052:0xffedc6,.34)
+            .fillEllipse(left+5+(i*17)%(slot.width-24),top+7+(i*11)%29,3+i%4,1.2+i%2);
+        this.masonry.push(finish);
 
         //  This may have just freed up bricks in the row above
         for (const above of this.brickSlots)
@@ -460,33 +473,45 @@ export class Builder extends Scene
 
     placeDoor ()
     {
-        const door = this.add.rectangle(CX, GROUND_Y - 84, 84, 104, 0x6d4c41).setScale(0);
-        this.tweens.add({ targets: door, scaleX: 1, scaleY: 1, duration: 200, ease: 'Back.Out' });
-
-        const knob = this.add.circle(CX + 26, GROUND_Y - 84, 7, 0xffeb3b).setAlpha(0);
-        this.tweens.add({ targets: knob, alpha: 1, duration: 150, delay: 120 });
+        const door=this.add.graphics().setPosition(CX,GROUND_Y-84).setName('comic-builder-door').setScale(0);
+        door.fillStyle(0x416d68).fillRoundedRect(-42,-52,84,104,6);
+        door.lineStyle(4,0x503d39).strokeRoundedRect(-42,-52,84,104,6);
+        door.fillStyle(0xa3c6b9).fillRoundedRect(-23,-39,46,26,4);
+        door.lineStyle(3,0x503d39).strokeRoundedRect(-23,-39,46,26,4).lineBetween(0,-39,0,-13);
+        door.fillStyle(0xe5c875).fillCircle(26,4,6);
+        this.masonry.push(door);
+        this.tweens.add({targets:door,scaleX:1,scaleY:1,duration:200,ease:'Back.Out'});
     }
 
     placeWindow (wx: number)
     {
-        const window = this.add.rectangle(wx, this.brickY(2), 90, 70, 0xb3e5fc).setStrokeStyle(6, 0xffffff).setScale(0);
-        this.tweens.add({ targets: window, scaleX: 1, scaleY: 1, duration: 200, ease: 'Back.Out' });
+        const window=this.add.graphics().setPosition(wx,this.brickY(2)).setName('comic-builder-window').setScale(0);
+        const trim=cottageTrimColour(NAMED_COLOURS[this.chosenColour]);
+        window.fillStyle(trim).fillRoundedRect(-47,-35,94,70,5);
+        window.lineStyle(4,0x503d39).strokeRoundedRect(-47,-35,94,70,5);
+        window.fillStyle(0xb0cfc2).fillRoundedRect(-32,-25,64,50,3);
+        window.lineStyle(3,0xffe9b7).lineBetween(-32,0,32,0).lineBetween(0,-25,0,25);
+        window.fillStyle(0xc5a588).fillRoundedRect(-53,29,106,8,3);
+        this.masonry.push(window);
+        this.tweens.add({targets:window,scaleX:1,scaleY:1,duration:200,ease:'Back.Out'});
     }
 
     raiseRoof ()
     {
-        const wallTop = this.brickY(BRICK_ROWS - 1) - BRICK_H / 2;
-        const roofWidth = BRICK_COLS * BRICK_W + 60;
-
-        const roof = this.add.triangle(CX, -100, 0, 120, roofWidth, 120, roofWidth / 2, 0, 0x6d4c41);
-        this.tweens.add({ targets: roof, y: wallTop - 60, duration: 450, ease: 'Bounce.Out' });
+        this.paintedCottage=this.add.image(CX,GROUND_Y-80,cottagePaintTexture(this,NAMED_COLOURS[this.chosenColour]))
+            .setName('comic-builder-finished-cottage').setOrigin(.5,.94).setDisplaySize(600,548).setAlpha(0);
+        this.tweens.add({targets:this.masonry,alpha:0,duration:300});
+        this.tweens.add({targets:this.paintedCottage,y:GROUND_Y-1,alpha:1,duration:450,ease:'Cubic.Out'});
 
         this.time.delayedCall(650, () => this.showColourPicker());
     }
 
     showColourPicker ()
     {
-        this.instruction.setText('Pick a colour!');
+        this.instruction.setText('Paint the roof and shutters!');
+        this.add.text(CX,780,'The sandstone stays the same.',{
+            fontFamily:'Arial, sans-serif',fontStyle:'bold',fontSize:23,color:'#493b39'
+        }).setOrigin(.5);
 
         SWATCH_NAMES.forEach((name, i) => {
 
@@ -522,13 +547,7 @@ export class Builder extends Scene
         this.chosenColour = name;
 
         const colour = NAMED_COLOURS[name];
-        const darker = Phaser.Display.Color.IntegerToColor(colour).darken(35).color;
-
-        for (const brick of this.bricks)
-        {
-            brick.setFillStyle(colour);
-            brick.setStrokeStyle(4, darker);
-        }
+        this.paintedCottage?.setTexture(cottagePaintTexture(this,colour)).setDisplaySize(600,548);
 
         for (const [ ringName, ring ] of this.swatchRings)
         {

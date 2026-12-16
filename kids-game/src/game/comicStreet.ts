@@ -12,7 +12,12 @@ export function cottageFootprint(edge:StreetEdge|undefined, x:number,y:number,w:
         y:y+(edge==='north'?h*.14:-h*.21), w:Math.min(188,w*.59), h:Math.min(134,h*.49) };
 }
 
-function cottagePaintTexture(scene:Scene, colour:number) {
+export function cottageTrimColour(colour:number):number {
+    const trim=(channel:number)=>Math.round(19+channel*.64);
+    return (trim((colour>>16)&255)<<16) | (trim((colour>>8)&255)<<8) | trim(colour&255);
+}
+
+export function cottagePaintTexture(scene:Scene, colour:number) {
     const key='seaside-cottage-'+(colour&0xffffff).toString(16).padStart(6,'0');
     if(scene.textures.exists(key)) return key;
 
@@ -25,8 +30,8 @@ function cottagePaintTexture(scene:Scene, colour:number) {
     c.drawImage(source,0,0);
     const art=c.getImageData(0,0,width,height);
     const target=[(colour>>16)&255,(colour>>8)&255,colour&255];
-    // Paint only the terracotta tiles. Keep the sandstone, linework,
-    // chimney, window glass, door, and the source texture's alpha untouched.
+    // Paint only the roof and window shutters. Keep the sandstone, linework,
+    // chimney, glass, door, and the source texture's alpha untouched.
     for(let y=Math.floor(height*.17);y<height*.565;y++){
         for(let x=0;x<width;x++){
             const i=(y*width+x)*4;
@@ -34,6 +39,18 @@ function cottagePaintTexture(scene:Scene, colour:number) {
             if(art.data[i+3]===0 || r<80 || r-g<28 || g-b<12)continue;
             const tone=(.35*r+.55*g+.10*b)/152;
             for(let k=0;k<3;k++)art.data[i+k]=Math.min(255,target[k]*tone);
+        }
+    }
+    const trim=cottageTrimColour(colour);
+    const shutter=[(trim>>16)&255,(trim>>8)&255,trim&255];
+    const shutterSpans=[[.155,.219],[.325,.383],[.625,.677],[.782,.839]];
+    for(let y=Math.floor(height*.665);y<height*.852;y++){
+        for(const [a,b] of shutterSpans)for(let x=Math.floor(width*a);x<width*b;x++){
+            const i=(y*width+x)*4;
+            const r=art.data[i],g=art.data[i+1],b=art.data[i+2];
+            if(art.data[i+3]===0 || g<53 || g-r<17 || b-r<10 || g<b*.9)continue;
+            const tone=(r+g+b)/294;
+            for(let k=0;k<3;k++)art.data[i+k]=Math.min(255,shutter[k]*tone);
         }
     }
     c.putImageData(art,0,0);
