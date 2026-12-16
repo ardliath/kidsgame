@@ -34,6 +34,7 @@ export class Preloader extends Scene
         this.load.setPath('assets');
 
         this.load.image('logo', 'logo.png');
+        this.load.image('seaside-cottage', 'seaside-cottage.webp');
 
         for (const id of [ ...MAP_IDS, ...EXTRA_TOWN_IDS ])
         {

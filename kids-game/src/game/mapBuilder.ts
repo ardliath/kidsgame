@@ -1,6 +1,6 @@
+import { cottageFootprint, cottagePlot, drawStreetTerrain, drawStreetBuildSite, type StreetEdge } from './comicStreet';
 import { drawComicHouseRoof } from './comicHouse';
-import { comicSand, comicSurf } from './comicBeach';
-import { COMIC_ASPHALT, COMIC_CENTRE_LINE, COMIC_KERB } from './comicRoadPalette';
+import { COMIC_CENTRE_LINE, COMIC_KERB } from './comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapes } from './carShapes';
@@ -951,59 +951,77 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         const colour = player ? ((scene.registry.get('carColour') as number) ?? fallback) : parseColour(colourName, fallback);
         const darker = Phaser.Display.Color.IntegerToColor(colour).darken(35).color;
 
-        const rect = scene.add.rectangle(hx, hy, hw, hh, colour);
+        const cottage = !sign && !shopType && !player && scene.textures.exists('seaside-cottage');
+        const bordersRoad = (edge:StreetEdge) => {
+            if(edge==='north'||edge==='south') {
+                const y=edge==='north'?row-1:row+h;
+                return Array.from({length:w},(_,i)=>isPlainRoad(col+i,y)).every(Boolean);
+            }
+            const x=edge==='west'?col-1:col+w;
+            return Array.from({length:h},(_,i)=>isPlainRoad(x,row+i)).every(Boolean);
+        };
+        const access=cottage
+            ? (facing && bordersRoad(facing) ? facing : (['south','west','east','north'] as const).find(bordersRoad))
+            : undefined;
+        const body = cottage ? cottageFootprint(access,hx,hy,hw,hh) : {x:hx,y:hy,w:hw,h:hh};
+        const rect = scene.add.rectangle(body.x, body.y, body.w, body.h, colour);
         rect.setStrokeStyle(8, darker);
         rect.setName(id);
         rect.setData('houseId', id);
 
-        const comicIceCream = map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat' && facing === 'south';
-        if (comicIceCream)
-        {
-            drawComicShopfront(scene, hx, hy, hw, hh);
-        }
-        else if (shopType === 'petrol')
-        {
-            drawComicPetrol(scene, hx, hy, hw, hh, facing, sign);
-        }
-
-        if (sign && shopType !== 'petrol')
-        {
-            scene.add.text(hx - (comicIceCream ? 4 : 0), hy + (comicIceCream ? 18 : 0), sign, {
-                fontFamily: 'Arial Black', fontSize: comicIceCream ? 18 : 20, color: comicIceCream ? '#252032' : '#ffffff',
-                stroke: '#000000', strokeThickness: comicIceCream ? 0 : 4, align: 'center'
-            }).setOrigin(0.5);
-        }
-        else if (!player && shopType !== 'petrol')
-        {
-            drawComicHouseRoof(scene, hx, hy, hw, hh, colour);
-        }
-
-        //  Front door on the facing side
-        if (facing && !comicIceCream && shopType !== 'petrol')
-        {
-            const veryDark = Phaser.Display.Color.IntegerToColor(colour).darken(60).color;
-
-            if (facing === 'north') scene.add.rectangle(hx, hy - hh / 2 + 13, 44, 18, veryDark);
-            if (facing === 'south') scene.add.rectangle(hx, hy + hh / 2 - 13, 44, 18, veryDark);
-            if (facing === 'west') scene.add.rectangle(hx - hw / 2 + 13, hy, 18, 44, veryDark);
-            if (facing === 'east') scene.add.rectangle(hx + hw / 2 - 13, hy, 18, 44, veryDark);
-        }
-
-        //  Name across the roof of his own home, shrunk to fit the house
-        if (player)
-        {
-            const name = loadPlayerName().trim();
-
-            const plate = scene.add.text(hx, hy, name.length > 0 ? `${name}'s` : 'Home', {
-                fontFamily: 'Arial Black', fontSize: 26, color: '#ffffff', stroke: '#000000', strokeThickness: 5
-            }).setOrigin(0.5);
-
-            if (plate.width > hw - 12)
+        if(cottage) {
+            rect.setVisible(false);
+            cottagePlot(scene,id,hx,hy,hw,hh,body,solid,access);
+        } else {
+            const comicIceCream = map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat' && facing === 'south';
+            if (comicIceCream)
             {
-                plate.setScale((hw - 12) / plate.width);
+                drawComicShopfront(scene, hx, hy, hw, hh);
             }
-        }
+            else if (shopType === 'petrol')
+            {
+                drawComicPetrol(scene, hx, hy, hw, hh, facing, sign);
+            }
 
+            if (sign && shopType !== 'petrol')
+            {
+                scene.add.text(hx - (comicIceCream ? 4 : 0), hy + (comicIceCream ? 18 : 0), sign, {
+                    fontFamily: 'Arial Black', fontSize: comicIceCream ? 18 : 20, color: comicIceCream ? '#252032' : '#ffffff',
+                    stroke: '#000000', strokeThickness: comicIceCream ? 0 : 4, align: 'center'
+                }).setOrigin(0.5);
+            }
+            else if (!player && shopType !== 'petrol')
+            {
+                drawComicHouseRoof(scene, hx, hy, hw, hh, colour);
+            }
+
+            //  Front door on the facing side
+            if (facing && !comicIceCream && shopType !== 'petrol')
+            {
+                const veryDark = Phaser.Display.Color.IntegerToColor(colour).darken(60).color;
+
+                if (facing === 'north') scene.add.rectangle(hx, hy - hh / 2 + 13, 44, 18, veryDark);
+                if (facing === 'south') scene.add.rectangle(hx, hy + hh / 2 - 13, 44, 18, veryDark);
+                if (facing === 'west') scene.add.rectangle(hx - hw / 2 + 13, hy, 18, 44, veryDark);
+                if (facing === 'east') scene.add.rectangle(hx + hw / 2 - 13, hy, 18, 44, veryDark);
+            }
+
+            //  Name across the roof of his own home, shrunk to fit the house
+            if (player)
+            {
+                const name = loadPlayerName().trim();
+
+                const plate = scene.add.text(hx, hy, name.length > 0 ? `${name}'s` : 'Home', {
+                    fontFamily: 'Arial Black', fontSize: 26, color: '#ffffff', stroke: '#000000', strokeThickness: 5
+                }).setOrigin(0.5);
+
+                if (plate.width > hw - 12)
+                {
+                    plate.setScale((hw - 12) / plate.width);
+                }
+            }
+
+        }
         solid(rect);
 
         houses.push({ id, x: hx, y: hy, width: hw, height: hh, colour, sign, sells, shopType, player });
@@ -1016,6 +1034,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             const t = extraRoads.has(`${c},${r}`) ? 'R' : map.tiles[r][c];
             const cx = c * TILE + TILE / 2;
             const cy = r * TILE + TILE / 2;
+            if(t!=='R' && t!=='S' && t!=='W') drawStreetTerrain(scene,cx,cy,TILE,'grass',c,r);
 
             //  A tunnel tile only reveals itself where it meets ordinary
             //  surface road (its entrance/exit) — everywhere else along its
@@ -1059,7 +1078,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             }
             else if (t === 'R')
             {
-                scene.add.rectangle(cx, cy, TILE, TILE, COMIC_ASPHALT);
+                drawStreetTerrain(scene,cx,cy,TILE,'road',c,r);
 
                 //  Kerbs along edges that meet grass
                 if (tileAt(c, r - 1) !== null && !isRoad(c, r - 1) && tileAt(c, r - 1) !== 'W')
@@ -1148,29 +1167,13 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             }
             else if (t === 'S')
             {
-                const sandyBeach = map.id === 'beach-town';
-                scene.add.rectangle(cx, cy, TILE, TILE, sandyBeach ? 0xf6d894 : 0xffe082);
-                if (sandyBeach) comicSand(scene, cx, cy, c * 13 + r * 17);
+                drawStreetTerrain(scene,cx,cy,TILE,'sand',c,r);
             }
             else if (t === 'W')
             {
-                const sandyBeach = map.id === 'beach-town';
-                scene.add.rectangle(cx, cy, TILE, TILE, sandyBeach ? 0x4daeb5 : 0x29b6f6);
-
-                if (sandyBeach)
-                {
-                    // Foam follows the sand boundary, never the offshore tiles.
-                    if (tileAt(c, r - 1) === 'S') comicSurf(scene, cx, cy, TILE, 0);
-                    if (tileAt(c + 1, r) === 'S') comicSurf(scene, cx, cy, TILE, 1);
-                    if (tileAt(c, r + 1) === 'S') comicSurf(scene, cx, cy, TILE, 2);
-                    if (tileAt(c - 1, r) === 'S') comicSurf(scene, cx, cy, TILE, 3);
-                }
-                else
-                {
-                    //  A little wave line for texture in other towns.
-                    scene.add.rectangle(cx - 40 + ((c * 13 + r * 7) % 80), cy - 30 + ((c * 31 + r * 17) % 60), 44, 6, 0x81d4fa);
-                }
-
+                const bank=tileAt(c-1,r)==='S'?0:tileAt(c,r-1)==='S'?1:
+                    tileAt(c+1,r)==='S'?2:tileAt(c,r+1)==='S'?3:undefined;
+                drawStreetTerrain(scene,cx,cy,TILE,'water',c,r,bank);
                 const water = scene.add.rectangle(cx, cy, TILE, TILE);
                 solid(water);
             }
@@ -1185,18 +1188,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         const sw = w * TILE - 40;
         const sh = h * TILE - 40;
 
-        const dirt = scene.add.rectangle(sx, sy, sw, sh, 0xa1887f);
-        dirt.setStrokeStyle(6, 0x795548);
-
-        for (const dx of [ -1, 1 ])
-        {
-            for (const dy of [ -1, 1 ])
-            {
-                scene.add.rectangle(sx + dx * (sw / 2 - 10), sy + dy * (sh / 2 - 10), 16, 16, 0x6d4c41);
-            }
-        }
-
-        scene.add.text(sx, sy, '🚧', { fontSize: 44 }).setOrigin(0.5);
+        drawStreetBuildSite(scene,sx,sy,sw,sh);
 
         sites.push({ id, x: sx, y: sy, width: sw, height: sh });
     };

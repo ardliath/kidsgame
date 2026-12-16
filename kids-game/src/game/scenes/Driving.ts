@@ -1,3 +1,4 @@
+import { STREET_DEPTH } from '../comicStreet';
 import { COMIC_ASPHALT } from '../comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
@@ -91,6 +92,17 @@ interface DrivingData
 export class Driving extends Scene
 {
     car: Phaser.GameObjects.Container;
+    private streetHud!: Phaser.Cameras.Scene2D.Camera;
+
+    private screenSpace<T extends Phaser.GameObjects.GameObject>(obj: T): T
+    {
+        obj.cameraFilter &= ~this.streetHud.id;
+        this.cameras.main.ignore(obj);
+        if (obj instanceof Phaser.GameObjects.Container) obj.list.forEach(child => this.screenSpace(child));
+        return obj;
+    }
+
+
     speed = 0;
     heading = 0;
 
@@ -251,6 +263,11 @@ export class Driving extends Scene
         saveCurrentMap(mapId);
         this.map = this.cache.json.get(mapCacheKey(mapId)) as MapData;
 
+        this.streetHud = this.cameras.add(0,0,GAME_WIDTH,VIEW_HEIGHT).setName('Flat HUD');
+        const worldOnly = (obj: Phaser.GameObjects.GameObject) => this.streetHud.ignore(obj);
+        this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, worldOnly);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, worldOnly));
+
         const built = buildMap(this, this.map, this.allMaps);
         this.edgePassages = built.edgePassages;
         this.mapWidth = built.width;
@@ -289,6 +306,7 @@ export class Driving extends Scene
         this.car = this.buildCar(spawn.x, spawn.y);
         this.lastInterior = { x: spawn.x, y: spawn.y };
         this.car.rotation = this.heading;
+        this.car.setDepth(10+this.car.y/1000);
 
         this.dirtSpeckles = [];
         this.dirtSpeckleCount = 0;
@@ -324,7 +342,7 @@ export class Driving extends Scene
         });
 
         const cam = this.cameras.main;
-        cam.setViewport(0, 0, GAME_WIDTH, VIEW_HEIGHT);
+        cam.setViewport(0, 0, GAME_WIDTH, VIEW_HEIGHT).setZoom(1,STREET_DEPTH);
         cam.setBounds(0, 0, built.width, built.height);
         cam.startFollow(this.car, true, 0.08, 0.08);
         cam.fadeIn(200, 16, 32, 39);
@@ -335,6 +353,7 @@ export class Driving extends Scene
             stroke: '#000000', strokeThickness: 6
         }).setScrollFactor(0);
 
+        this.screenSpace(label);
         this.tweens.add({ targets: label, alpha: 0, delay: 1500, duration: 500 });
 
         this.createCoinHud();
@@ -374,6 +393,7 @@ export class Driving extends Scene
         const hud = this.add.container(90, 40, [ bg, coin, count ]);
         hud.setScrollFactor(0);
         hud.setDepth(200);
+        this.screenSpace(hud);
 
         const onCoins = (_parent: unknown, value: number) => count.setText(String(value));
         this.registry.events.on('changedata-coins', onCoins);
@@ -405,6 +425,7 @@ export class Driving extends Scene
         this.compassContainer = this.add.container(GAME_WIDTH / 2, 60, [ bg, this.compassNeedle, hub, this.compassLabel ]);
         this.compassContainer.setScrollFactor(0);
         this.compassContainer.setDepth(200);
+        this.screenSpace(this.compassContainer);
         this.compassContainer.setVisible(false);
     }
 
@@ -469,6 +490,7 @@ export class Driving extends Scene
             stroke: '#000000', strokeThickness: 5
         }).setOrigin(0.5).setScrollFactor(0).setDepth(200);
 
+        this.screenSpace(toast);
         this.tweens.add({ targets: toast, alpha: 0, delay: 1400, duration: 500, onComplete: () => toast.destroy() });
     }
 
@@ -539,6 +561,7 @@ export class Driving extends Scene
 
         this.roadModeLayer = this.add.container(0, 0, [ banner, this.buildBanner, doneBg, doneText, doneZone ]);
         this.roadModeLayer.setScrollFactor(0).setDepth(210);
+        this.screenSpace(this.roadModeLayer);
 
         this.roadToolRoad = this.makeToolButton(GAME_WIDTH / 2 - 160, 210, 'ROAD', () => this.setBuildTool('road'));
         this.roadToolDemolish = this.makeToolButton(GAME_WIDTH / 2 + 160, 210, 'DEMOLISH', () => this.setBuildTool('demolish'));
@@ -550,6 +573,7 @@ export class Driving extends Scene
             this.roadModeLayer.add(this.roadToolTunnel);
         }
 
+        this.screenSpace(this.roadModeLayer);
         this.refreshBuildUi();
     }
 
@@ -650,7 +674,7 @@ export class Driving extends Scene
     //  reach this scene at all
     onRoadTap (pointer: Phaser.Input.Pointer)
     {
-        if (!this.roadMode || this.transitioning || this.isOnBuildUi(pointer))
+        if (!this.roadMode || this.transitioning || pointer.y >= VIEW_HEIGHT || this.isOnBuildUi(pointer))
         {
             return;
         }
@@ -730,6 +754,8 @@ export class Driving extends Scene
         //  — a sign, a roof ridge, a door — are left in place until then.
         const rect = this.children.list.find(o => o.name === house.id) as Phaser.GameObjects.Rectangle | undefined;
 
+        const layers=this.children.list.filter(o=>o!==rect && o.getData('houseId')===house.id);
+        if(layers.length) this.tweens.add({targets:layers,alpha:0,duration:220});
         if (rect)
         {
             this.tweens.add({ targets: rect, alpha: 0, scaleX: 0, scaleY: 0, duration: 220 });
@@ -1197,7 +1223,7 @@ export class Driving extends Scene
         }).setOrigin(0.5);
 
         this.actionBubble = this.add.container(0, 0, [ this.bubbleBg, this.bubblePlacard, this.bubbleLabel ]);
-        this.actionBubble.setDepth(100);
+        this.actionBubble.setDepth(100).setScale(1,1/STREET_DEPTH);
         this.actionBubble.setVisible(false);
 
         this.bubbleBg.setInteractive().on('pointerdown', () => {
@@ -1394,7 +1420,15 @@ export class Driving extends Scene
             }
 
             this.actionBubble.setVisible(true);
-            this.actionBubble.setPosition(at.x, at.y - at.height / 2 - 46 + Math.sin(time / 280) * 5);
+            // Tall plots can put their sign above the tilted viewport while the
+            // player is next to them. Pin it inside the playable street area.
+            const camera = this.cameras.main;
+            const atScreen = camera.matrixCombined.transformPoint(at.x, at.y - at.height / 2 - 46 + Math.sin(time / 280) * 5);
+            const safe = camera.getWorldPoint(
+                Phaser.Math.Clamp(atScreen.x, 96, GAME_WIDTH - 96),
+                Phaser.Math.Clamp(atScreen.y, 124, VIEW_HEIGHT - 50)
+            );
+            this.actionBubble.setPosition(safe.x, safe.y);
         }
         else
         {
@@ -1560,7 +1594,7 @@ export class Driving extends Scene
         const park = (model: string, x: number, y: number, heading: number, swappable: boolean) => {
 
             const container = this.add.container(x, y, buildCarShapes(this, model, colour));
-            container.setRotation(heading);
+            container.setRotation(heading).setDepth(10+y/1000);
             this.parkedFleetArt.push({ model, container });
 
             const long = ({ lorry: 108, mixer: 108, digger: 140 } as Record<string, number>)[model] ?? 88;
@@ -1708,7 +1742,7 @@ export class Driving extends Scene
 
             body.setVelocity(Math.sin(npc.heading) * NPC_SPEED, -Math.cos(npc.heading) * NPC_SPEED);
             npc.container.rotation = npc.heading;
-            npc.container.setVisible(!this.isHiddenTunnelAt(npc.container.x, npc.container.y));
+            npc.container.setVisible(!this.isHiddenTunnelAt(npc.container.x, npc.container.y)).setDepth(10+npc.container.y/1000);
 
             const distance = Phaser.Math.Distance.Between(npc.container.x, npc.container.y, npc.targetX, npc.targetY);
 
@@ -1869,6 +1903,7 @@ export class Driving extends Scene
         body.setVelocity(Math.sin(this.heading) * this.speed, -Math.cos(this.heading) * this.speed);
 
         this.car.rotation = this.heading;
+        this.car.setDepth(10+this.car.y/1000);
 
         //  Hidden while genuinely underground, rather than visibly driving
         //  across whatever terrain the tunnel runs beneath
