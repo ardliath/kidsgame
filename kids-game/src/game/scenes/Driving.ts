@@ -1475,7 +1475,7 @@ export class Driving extends Scene
 
         if (target.kind === 'build')
         {
-            this.scene.launch('Builder', { siteId: target.site.id });
+            this.scene.launch('Builder', { siteId: target.site.id, restoresSpecialBuilding: target.site.restoresSpecialBuilding });
         }
         else if (target.kind === 'visit')
         {

@@ -1,3 +1,4 @@
+import type { HouseStyle } from './houseStyles';
 import { drawComicStreetShop } from './comicStreetShop';
 import { drawComicYardWorkshop } from './comicYardWorkshop';
 import { drawComicLandmark } from './comicLandmarks';
@@ -190,6 +191,7 @@ export interface PlacedHouse
 export interface PlacedSite
 {
     id: string;
+    restoresSpecialBuilding: boolean;
     x: number;
     y: number;
     width: number;
@@ -934,7 +936,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
     //  Shared by plain H tiles, legend characters and map objects.
     //  Every house gets a unique, stable id.
-    const placeHouse = (id: string, col: number, row: number, w: number, h: number, colourName?: string, facing?: Edge, sign?: string, sells?: string[], shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese', player?: boolean) => {
+    const placeHouse = (id: string, col: number, row: number, w: number, h: number, colourName?: string, facing?: Edge, sign?: string, sells?: string[], shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese', player?: boolean, style?: HouseStyle) => {
 
         if (usedIds.has(id))
         {
@@ -974,7 +976,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
         if(cottage) {
             rect.setVisible(false);
-            cottagePlot(scene,id,hx,hy,hw,hh,body,solid,access,colour);
+            cottagePlot(scene,id,hx,hy,hw,hh,body,solid,access,colour,style);
             if(player) {
                 const name=loadPlayerName().trim();
                 const label=scene.add.text(body.x,body.y+body.h/2+8,name ? name+"'s home" : 'Home',{
@@ -1203,7 +1205,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
     }
 
     //  An empty plot: dirt, corner stakes and a construction sign
-    const placeSite = (id: string, col: number, row: number, w: number, h: number) => {
+    const placeSite = (id: string, col: number, row: number, w: number, h: number, restoresSpecialBuilding: boolean) => {
 
         const sx = (col + w / 2) * TILE;
         const sy = (row + h / 2) * TILE;
@@ -1212,7 +1214,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
         drawStreetBuildSite(scene,sx,sy,sw,sh);
 
-        sites.push({ id, x: sx, y: sy, width: sw, height: sh });
+        sites.push({ id, x: sx, y: sy, width: sw, height: sh, restoresSpecialBuilding });
     };
 
     //  One distinctive, solid, non-interactive structure per town. Each
@@ -1273,11 +1275,12 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             //  used to be a shop, so a demolished shop comes back as itself
             const restore = spec.restore?.type === 'house' ? spec.restore : undefined;
 
-            placeHouse(spec.id, spec.col, spec.row, spec.w, spec.h, built.colour, restore?.facing ?? 'south', restore?.sign, restore?.sells, restore?.shopType);
+            placeHouse(spec.id, spec.col, spec.row, spec.w, spec.h, built.colour, restore?.facing ?? 'south', restore?.sign, restore?.sells, restore?.shopType, false, built.style);
         }
         else
         {
-            placeSite(spec.id, spec.col, spec.row, spec.w, spec.h);
+            placeSite(spec.id, spec.col, spec.row, spec.w, spec.h,
+                spec.restore?.type === 'landmark' || (spec.restore?.type === 'house' && !!(spec.restore.sign || spec.restore.shopType)));
         }
     }
 

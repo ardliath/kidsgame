@@ -4,7 +4,7 @@ Wishlist, not a release commitment. Deliver one playable improvement at a time. 
 
 ## 1. Different houses
 
-- **First release: cottage or bungalow.** Pick a plan before digging. Start with recognisably different rooflines and footprints on the same plot envelope, with the same entrance position. Reuse the existing digging, bricklaying and fitting controls. Match the finished preview to the exact house that appears on the street.
+- **Built: cottage or bungalow.** Pick a plan before digging. Start with recognisably different rooflines and footprints on the same plot envelope, with the same entrance position. Reuse the existing digging, bricklaying and fitting controls. Match the finished preview to the exact house that appears on the street.
 - **Next: a taller townhouse.** Once the two-plan flow works, let the plans differ in brick courses and window placement where the silhouettes call for it. Keep the garden independently varied rather than making it part of a house sprite.
 - Preserve sandstone walls and colour selection for roof and shutters. Store a house style separately from its colour; older saves without a style still show their original cottage. Test building both styles, painting both, visiting, and reloading an old town.
 

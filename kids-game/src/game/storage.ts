@@ -1,3 +1,4 @@
+import type { HouseStyle } from './houseStyles';
 import { CAR_MODELS, DEFAULT_MODEL } from './carShapes';
 import { DeliveryJob } from './deliveries';
 import type { Edge, MapData } from './mapBuilder';
@@ -160,7 +161,7 @@ export function saveFleet (fleet: Fleet)
 
 //  Houses the player has built on construction sites, keyed by site id.
 //  These are layered on top of the JSON maps when a town is built.
-export type BuiltHouses = Record<string, { colour: string }>;
+export type BuiltHouses = Record<string, { colour: string; style?: HouseStyle }>;
 
 export function loadBuiltHouses (): BuiltHouses
 {
@@ -174,12 +175,12 @@ export function loadBuiltHouses (): BuiltHouses
     }
 }
 
-export function saveBuiltHouse (siteId: string, colour: string)
+export function saveBuiltHouse (siteId: string, colour: string, style?: HouseStyle)
 {
     try
     {
         const all = loadBuiltHouses();
-        all[siteId] = { colour };
+        all[siteId] = { colour, ...(style ? { style } : {}) };
         localStorage.setItem(BUILT_KEY, JSON.stringify(all));
     }
     catch

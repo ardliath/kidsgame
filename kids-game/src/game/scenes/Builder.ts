@@ -1,5 +1,6 @@
 import { drawBuilderBackdrop, drawDigGrass, drawTrench, stoneColour } from '../comicBuilder';
 import { cottagePaintTexture, cottageTrimColour } from '../comicStreet';
+import { bungalowPaintTexture, HOUSE_STYLE_NAMES, type HouseStyle } from '../houseStyles';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
@@ -72,6 +73,9 @@ interface OpeningSlot
 export class Builder extends Scene
 {
     siteId = '';
+    restoresSpecialBuilding = false;
+    houseStyle: HouseStyle = 'cottage';
+    choosingPlan = false;
     instruction: Phaser.GameObjects.Text;
 
     dirtTiles: DirtTile[] = [];
@@ -99,9 +103,10 @@ export class Builder extends Scene
         super('Builder');
     }
 
-    init (data: { siteId: string })
+    init (data: { siteId: string; restoresSpecialBuilding?: boolean })
     {
         this.siteId = data.siteId;
+        this.restoresSpecialBuilding = data.restoresSpecialBuilding ?? false;
     }
 
     create ()
@@ -120,6 +125,8 @@ export class Builder extends Scene
         this.openings = [];
         this.openingsFilled = 0;
         this.chosenColour = 'red';
+        this.houseStyle = 'cottage';
+        this.choosingPlan = !this.restoresSpecialBuilding;
         this.swatchRings.clear();
         this.finished = false;
 
@@ -139,8 +146,57 @@ export class Builder extends Scene
         }).setOrigin(0.5);
         this.add.zone(GAME_WIDTH - 60, 60, 90, 90).setInteractive().on('pointerdown', () => this.cancel());
 
+        if (this.choosingPlan) this.showPlanPicker();
+        else this.beginDigging();
+    }
+
+    showPlanPicker ()
+    {
+        this.instruction.setText('Choose a house to build!');
+        const picker = this.add.container(0, 0).setName('comic-builder-plan-picker');
+        for (const [style, x, caption] of [
+            ['cottage', 405, 'A tall roof and shuttered windows'],
+            ['bungalow', 875, 'A low roof and wide windows']
+        ] as const) {
+            const card = this.add.rectangle(x, 456, 416, 465, 0xffedc9).setStrokeStyle(5, 0x503d39);
+            const name = this.add.text(x, 595, HOUSE_STYLE_NAMES[style], {
+                fontFamily: 'Arial Black', fontSize: 40, color: '#503d39'
+            }).setOrigin(.5);
+            const note = this.add.text(x, 640, caption, {
+                fontFamily: 'Arial, sans-serif', fontSize: 23, color: '#503d39'
+            }).setOrigin(.5);
+            const art = this.add.image(x, 552, this.houseTexture(style, NAMED_COLOURS.red))
+                .setOrigin(.5, .94).setDisplaySize(337, style === 'cottage' ? 308 : 209);
+            const hit = this.add.zone(x, 456, 416, 465).setInteractive({ useHandCursor: true })
+                .setName('build-plan-' + style);
+            hit.on('pointerover', () => card.setFillStyle(0xfff6df));
+            hit.on('pointerout', () => card.setFillStyle(0xffedc9));
+            hit.on('pointerdown', () => {
+                if (!this.choosingPlan) return;
+                this.choosingPlan = false;
+                this.houseStyle = style;
+                picker.destroy();
+                this.beginDigging();
+            });
+            picker.add([card, art, name, note, hit]);
+        }
+    }
+
+    beginDigging ()
+    {
+        this.instruction.setText('Dig out the foundations!');
         this.trenchArt = this.add.graphics().setName('comic-builder-trench');
         this.createDirtGrid();
+    }
+
+    houseTexture (style: HouseStyle, colour: number): string
+    {
+        return style === 'bungalow' ? bungalowPaintTexture(this, colour) : cottagePaintTexture(this, colour);
+    }
+
+    housePreviewHeight (): number
+    {
+        return this.houseStyle === 'bungalow' ? 373 : 548;
     }
 
     //  A top-down look at the building plot: a 5x5 square of grass tiles.
@@ -491,19 +547,34 @@ export class Builder extends Scene
     {
         const window=this.add.graphics().setPosition(wx,this.brickY(2)).setName('comic-builder-window').setScale(0);
         const trim=cottageTrimColour(NAMED_COLOURS[this.chosenColour]);
-        window.fillStyle(trim).fillRoundedRect(-47,-35,94,70,5);
-        window.lineStyle(4,0x503d39).strokeRoundedRect(-47,-35,94,70,5);
-        window.fillStyle(0xb0cfc2).fillRoundedRect(-32,-25,64,50,3);
-        window.lineStyle(3,0xffe9b7).lineBetween(-32,0,32,0).lineBetween(0,-25,0,25);
-        window.fillStyle(0xc5a588).fillRoundedRect(-53,29,106,8,3);
+        if (this.houseStyle === 'bungalow') {
+            for (const x of [-51, 35]) {
+                window.fillStyle(trim).fillRoundedRect(x, -25, 16, 48, 2);
+                window.lineStyle(3, 0x503d39).strokeRoundedRect(x, -25, 16, 48, 2);
+                for (let y = -18; y < 21; y += 7) {
+                    window.lineStyle(2, 0x503d39, .5).lineBetween(x + 2, y, x + 14, y);
+                }
+            }
+            window.fillStyle(0xf8e5bd).fillRect(-36, -28, 72, 53);
+            window.lineStyle(3, 0x503d39).strokeRect(-36, -28, 72, 53);
+            window.fillStyle(0x779c9f).fillRect(-30, -22, 60, 41);
+            window.lineStyle(3, 0xf8e5bd).lineBetween(0, -22, 0, 19);
+            window.fillStyle(0xcfac84).fillRoundedRect(-43, 24, 86, 7, 2);
+        } else {
+            window.fillStyle(trim).fillRoundedRect(-47,-35,94,70,5);
+            window.lineStyle(4,0x503d39).strokeRoundedRect(-47,-35,94,70,5);
+            window.fillStyle(0xb0cfc2).fillRoundedRect(-32,-25,64,50,3);
+            window.lineStyle(3,0xffe9b7).lineBetween(-32,0,32,0).lineBetween(0,-25,0,25);
+            window.fillStyle(0xc5a588).fillRoundedRect(-53,29,106,8,3);
+        }
         this.masonry.push(window);
         this.tweens.add({targets:window,scaleX:1,scaleY:1,duration:200,ease:'Back.Out'});
     }
 
     raiseRoof ()
     {
-        this.paintedCottage=this.add.image(CX,GROUND_Y-80,cottagePaintTexture(this,NAMED_COLOURS[this.chosenColour]))
-            .setName('comic-builder-finished-cottage').setOrigin(.5,.94).setDisplaySize(600,548).setAlpha(0);
+        this.paintedCottage=this.add.image(CX,GROUND_Y-80,this.houseTexture(this.houseStyle,NAMED_COLOURS[this.chosenColour]))
+            .setName('comic-builder-finished-' + this.houseStyle).setOrigin(.5,.94).setDisplaySize(600,this.housePreviewHeight()).setAlpha(0);
         this.tweens.add({targets:this.masonry,alpha:0,duration:300});
         this.tweens.add({targets:this.paintedCottage,y:GROUND_Y-1,alpha:1,duration:450,ease:'Cubic.Out'});
 
@@ -551,7 +622,7 @@ export class Builder extends Scene
         this.chosenColour = name;
 
         const colour = NAMED_COLOURS[name];
-        this.paintedCottage?.setTexture(cottagePaintTexture(this,colour)).setDisplaySize(600,548);
+        this.paintedCottage?.setTexture(this.houseTexture(this.houseStyle,colour)).setDisplaySize(600,this.housePreviewHeight());
 
         for (const [ ringName, ring ] of this.swatchRings)
         {
@@ -568,7 +639,7 @@ export class Builder extends Scene
 
         this.finished = true;
 
-        saveBuiltHouse(this.siteId, this.chosenColour);
+        saveBuiltHouse(this.siteId, this.chosenColour, this.restoresSpecialBuilding ? undefined : this.houseStyle);
 
         //  Pay the builder
         const coins = ((this.registry.get('coins') as number) ?? loadCoins()) + BUILD_REWARD;
