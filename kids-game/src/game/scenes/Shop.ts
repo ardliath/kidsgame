@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { drawFoodIcon, RecipeConfig } from '../recipes';
+import { supermarketComic } from '../supermarketComic';
 import { loadCoins, loadPantry, loadPlayerName, savePantry, saveCoins } from '../storage';
 
 const WALL_TOP = 262;
@@ -56,27 +57,31 @@ export class Shop extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        const houseDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
-
-        //  Backdrop and shop shell
-        this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x102027);
-        this.add.rectangle(GAME_WIDTH / 2, (WALL_TOP + FLOOR_Y) / 2, GAME_WIDTH - 48, FLOOR_Y - WALL_TOP, 0xfff3e0);
-        this.add.rectangle(GAME_WIDTH / 2, WALL_TOP - 11, GAME_WIDTH - 8, 22, houseDark);
-        this.add.rectangle(GAME_WIDTH / 2, FLOOR_Y + 30, GAME_WIDTH - 8, 60, houseDark);
-        this.add.rectangle(12, (WALL_TOP + FLOOR_Y + 60) / 2, 24, FLOOR_Y + 60 - WALL_TOP, houseDark);
-        this.add.rectangle(GAME_WIDTH - 12, (WALL_TOP + FLOOR_Y + 60) / 2, 24, FLOOR_Y + 60 - WALL_TOP, houseDark);
-
-        //  Chequered shop floor
-        for (let x = 36; x < GAME_WIDTH - 36; x += 40)
+        const comic = supermarketComic(this);
+        if (!comic)
         {
-            const shade = ((x / 40) % 2 === 0) ? 0xeceff1 : 0xb0bec5;
-            this.add.rectangle(x + 20, FLOOR_Y - 8, 40, 16, shade);
+            const houseDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
+
+            //  Backdrop and shop shell
+            this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x102027);
+            this.add.rectangle(GAME_WIDTH / 2, (WALL_TOP + FLOOR_Y) / 2, GAME_WIDTH - 48, FLOOR_Y - WALL_TOP, 0xfff3e0);
+            this.add.rectangle(GAME_WIDTH / 2, WALL_TOP - 11, GAME_WIDTH - 8, 22, houseDark);
+            this.add.rectangle(GAME_WIDTH / 2, FLOOR_Y + 30, GAME_WIDTH - 8, 60, houseDark);
+            this.add.rectangle(12, (WALL_TOP + FLOOR_Y + 60) / 2, 24, FLOOR_Y + 60 - WALL_TOP, houseDark);
+            this.add.rectangle(GAME_WIDTH - 12, (WALL_TOP + FLOOR_Y + 60) / 2, 24, FLOOR_Y + 60 - WALL_TOP, houseDark);
+
+            //  Chequered shop floor
+            for (let x = 36; x < GAME_WIDTH - 36; x += 40)
+            {
+                const shade = ((x / 40) % 2 === 0) ? 0xeceff1 : 0xb0bec5;
+                this.add.rectangle(x + 20, FLOOR_Y - 8, 40, 16, shade);
+            }
+
+            this.add.rectangle(GAME_WIDTH / 2, FLOOR_Y + 6, GAME_WIDTH - 48, 14, 0x8d6e63);
         }
 
-        this.add.rectangle(GAME_WIDTH / 2, FLOOR_Y + 6, GAME_WIDTH - 48, 14, 0x8d6e63);
-
         this.drawDoor();
-        this.drawShelves();
+        this.drawShelves(comic);
         this.drawCounter();
         this.createHud();
         this.createPlayer();
@@ -95,8 +100,11 @@ export class Shop extends Scene
     {
         const x = 110;
 
-        this.add.rectangle(x, FLOOR_Y - 95, 108, 190, 0x795548).setStrokeStyle(6, 0x4e342e);
-        this.add.rectangle(x, FLOOR_Y - 140, 70, 60, 0x5d4037);
+        this.add.rectangle(x, FLOOR_Y - 95, 108, 190, 0x377e83).setStrokeStyle(6, 0x252032);
+        this.add.rectangle(x, FLOOR_Y - 140, 70, 60, 0xa5d1cd).setStrokeStyle(4, 0x252032);
+        this.add.rectangle(x, FLOOR_Y - 139, 4, 55, 0x377e83);
+        this.add.rectangle(x, FLOOR_Y - 139, 67, 4, 0x377e83);
+        this.add.rectangle(x, FLOOR_Y - 41, 54, 38, 0x73b2ad).setStrokeStyle(3, 0x252032);
         this.add.circle(x + 36, FLOOR_Y - 90, 8, 0xffeb3b);
 
         const label = this.add.text(x, FLOOR_Y - 215, 'OUT', {
@@ -113,7 +121,7 @@ export class Shop extends Scene
         return this.config.ingredients[id]?.price ?? 1;
     }
 
-    drawShelves ()
+    drawShelves (comic: boolean)
     {
         //  Two long shelves of goods between the door and the counter
         const shelfYs = [ 430, 590 ];
@@ -128,6 +136,7 @@ export class Shop extends Scene
             item.setScale(1.3);
 
             //  Price tag
+            this.add.rectangle(x - 5, y + 26, 70, 31, 0xfff3d8).setStrokeStyle(2, 0x252032);
             this.add.circle(x - 22, y + 26, 12, 0xffd54f).setStrokeStyle(3, 0xf9a825);
             this.add.text(x + 2, y + 26, String(this.itemPrice(id)), {
                 fontFamily: 'Arial Black', fontSize: 22, color: '#5d4037'
@@ -138,7 +147,7 @@ export class Shop extends Scene
 
         });
 
-        for (const y of shelfYs)
+        for (const y of (comic ? [] : shelfYs))
         {
             this.add.rectangle(510, y + 46, 700, 14, 0x8d6e63).setStrokeStyle(3, 0x5d4037);
             this.add.rectangle(200, y + 70, 12, 40, 0x5d4037);
@@ -149,20 +158,29 @@ export class Shop extends Scene
     drawCounter ()
     {
         //  Till and shopkeeper at the right-hand end
-        this.add.rectangle(1080, FLOOR_Y - 60, 280, 120, 0xa1887f).setStrokeStyle(5, 0x795548);
-        this.add.rectangle(1080, FLOOR_Y - 124, 300, 14, 0xd7ccc8);
+        this.add.rectangle(1080, FLOOR_Y - 60, 280, 120, 0x377e83).setStrokeStyle(5, 0x252032);
+        this.add.rectangle(1080, FLOOR_Y - 124, 300, 14, 0xcc6052).setStrokeStyle(5, 0x252032);
+        for (let x = 950; x <= 1200; x += 24)
+        {
+            this.add.rectangle(x, FLOOR_Y - 64, 3, 92, 0x75b4af);
+        }
+        this.add.rectangle(1080, FLOOR_Y - 65, 126, 45, 0xfff3d8).setStrokeStyle(3, 0x252032);
+        this.add.text(1080, FLOOR_Y - 65, 'CHECKOUT', {
+            fontFamily: 'Arial Black', fontSize: 18, color: '#252032'
+        }).setOrigin(0.5);
 
         //  The till
         this.add.rectangle(1000, FLOOR_Y - 156, 70, 50, 0x455a64).setStrokeStyle(4, 0x263238);
         this.add.rectangle(1000, FLOOR_Y - 186, 46, 14, 0x263238);
 
         //  Shopkeeper behind the counter
-        this.add.rectangle(1150, FLOOR_Y - 160, 46, 66, 0x43a047).setStrokeStyle(3, 0x263238);
+        this.add.rectangle(1150, FLOOR_Y - 160, 46, 66, 0xcc6052).setStrokeStyle(3, 0x252032);
         this.add.rectangle(1150, FLOOR_Y - 150, 34, 44, 0xffffff);
-        this.add.circle(1150, FLOOR_Y - 214, 26, 0xd7a97c);
+        this.add.circle(1150, FLOOR_Y - 214, 26, 0xd7a97c).setStrokeStyle(3, 0x252032);
         this.add.rectangle(1150, FLOOR_Y - 232, 50, 14, 0x4e342e);
         this.add.circle(1141, FLOOR_Y - 218, 3, 0x263238);
         this.add.circle(1159, FLOOR_Y - 218, 3, 0x263238);
+        this.add.ellipse(1150, FLOOR_Y - 205, 13, 5, 0x754537);
 
         const label = this.add.text(1080, FLOOR_Y - 250, 'PAY', {
             fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff', stroke: '#000000', strokeThickness: 5
@@ -346,7 +364,7 @@ export class Shop extends Scene
     {
         const makeArrow = (x: number, dir: number) => {
 
-            this.add.circle(x, 890, 56, 0x102027, 0.55).setStrokeStyle(4, 0xffffff, 0.6).setDepth(20);
+            this.add.circle(x, 890, 56, 0x377e83).setStrokeStyle(4, 0xfff3d8).setDepth(20);
 
             const tri = dir < 0
                 ? this.add.triangle(x, 890, 40, 0, 40, 48, 0, 24, 0xffffff)

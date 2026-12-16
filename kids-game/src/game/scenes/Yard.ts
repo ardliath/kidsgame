@@ -7,6 +7,13 @@ import { Driving } from './Driving';
 
 const CX = GAME_WIDTH / 2;
 const YARD_MAP = 'home-town';
+const INK = 0x252032;
+const CREAM = 0xfff1d1;
+const TEAL = 0x317b79;
+const DARK_TEAL = 0x275553;
+const CORAL = 0xe77f68;
+const GOLD = 0xf4ca67;
+const TYPE = '#252032';
 
 export class Yard extends Scene
 {
@@ -19,28 +26,25 @@ export class Yard extends Scene
     {
         this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive();
 
-        const panel = this.add.graphics();
-        panel.fillStyle(0x37474f, 1);
-        panel.fillRoundedRect(CX - 520, 150, 1040, 660, 24);
-        panel.lineStyle(6, 0x102027, 1);
-        panel.strokeRoundedRect(CX - 520, 150, 1040, 660, 24);
+        this.drawWorkshop();
 
         const name = loadPlayerName().trim();
-        const title = name.length > 0 ? `${name}'s Yard` : 'Builders\' Yard';
+        const title = name.length > 0 ? `${name}'s Yard` : 'Builders’ Yard';
+        const heading = this.add.text(CX, 201, title, {
+            fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 40, color: TYPE
+        }).setOrigin(0.5);
+        if (heading.width > 810) heading.setScale(810 / heading.width);
 
-        this.add.text(CX, 200, `🏗️ ${title}`, {
-            fontFamily: 'Arial Black', fontSize: 40, color: '#ffffff'
+        this.add.text(CX, 254, 'Pick a vehicle to drive', {
+            fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 22, color: '#275553'
         }).setOrigin(0.5);
 
-        this.add.text(CX, 250, 'Pick a vehicle to drive', {
-            fontFamily: 'Arial Black', fontSize: 24, color: '#b0bec5'
-        }).setOrigin(0.5);
-
-        //  Close button
-        this.add.circle(CX + 490, 200, 26, 0xef5350).setStrokeStyle(4, 0x8e0000);
-        this.add.text(CX + 490, 200, 'X', {
-            fontFamily: 'Arial Black', fontSize: 26, color: '#ffffff'
-        }).setOrigin(0.5);
+        // Same close target, new comic sticker.
+        this.add.circle(CX + 492, 204, 27, INK);
+        this.add.circle(CX + 490, 200, 26, CORAL).setStrokeStyle(3, INK);
+        const cross = this.add.graphics().lineStyle(5, INK);
+        cross.lineBetween(CX + 482, 192, CX + 498, 208);
+        cross.lineBetween(CX + 498, 192, CX + 482, 208);
         this.add.zone(CX + 490, 200, 80, 80).setInteractive().on('pointerdown', () => this.close());
 
         const fleet = loadFleet();
@@ -70,15 +74,14 @@ export class Yard extends Scene
             const isCurrent = model.key === fleet.current;
             const parked = fleet.parked[model.key];
 
-            const card = this.add.rectangle(x, y, 220, 180, isCurrent ? 0x1b5e20 : 0x455a64);
-            card.setStrokeStyle(6, isCurrent ? 0xffeb3b : 0x263238);
+            this.drawCard(x, y, isCurrent ? GOLD : 0xd7ebe0, isCurrent ? GOLD : CREAM);
 
             const preview = this.add.container(x, y - 20, buildCarShapes(this, model.key, colour));
             // The digger’s extended boom needs a little more room on the same card.
-            preview.setScale(model.key === 'digger' ? 0.7 : 1.1);
+            preview.setScale(model.key === 'digger' ? 0.68 : ['lorry', 'mixer', 'forklift'].includes(model.key) ? 0.86 : 1.02);
 
             this.add.text(x, y + 52, model.name, {
-                fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff'
+                fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 22, color: TYPE
             }).setOrigin(0.5);
 
             const status = isCurrent ? 'Driving now'
@@ -86,7 +89,8 @@ export class Yard extends Scene
                     : 'At the yard';
 
             this.add.text(x, y + 78, status, {
-                fontFamily: 'Arial Black', fontSize: 15, color: isCurrent ? '#fff59d' : parked ? '#ffcc80' : '#b0bec5'
+                fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 15,
+                color: isCurrent ? TYPE : parked ? '#8d3a32' : '#275553'
             }).setOrigin(0.5);
 
             this.add.zone(x, y, 230, 190).setInteractive().on('pointerdown', () => this.pickVehicle(model.key));
@@ -98,21 +102,74 @@ export class Yard extends Scene
         const washX = CX - 3 * 125 + 3 * 250;
         const washY = 380 + 210;
 
-        const washCard = this.add.rectangle(washX, washY, 220, 180, 0x0277bd);
-        washCard.setStrokeStyle(6, 0x01579b);
-
-        this.add.circle(washX, washY - 30, 30, 0x4fc3f7).setStrokeStyle(4, 0x0288d1);
-        this.add.text(washX, washY - 30, '🧽', { fontSize: 34 }).setOrigin(0.5);
+        this.drawCard(washX, washY, 0xb5dfdf, CREAM);
+        this.drawWashBadge(washX, washY - 20);
 
         this.add.text(washX, washY + 52, 'Car Wash', {
-            fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff'
+            fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 22, color: TYPE
         }).setOrigin(0.5);
 
         this.add.text(washX, washY + 78, 'Give it a scrub', {
-            fontFamily: 'Arial Black', fontSize: 15, color: '#b3e5fc'
+            fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 15, color: '#275553'
         }).setOrigin(0.5);
 
         this.add.zone(washX, washY, 230, 190).setInteractive().on('pointerdown', () => this.openCarWash());
+    }
+
+    private drawWorkshop ()
+    {
+        const art = this.add.graphics();
+        art.fillStyle(INK, 0.7).fillRoundedRect(CX - 511, 158, 1040, 660, 24);
+        art.fillStyle(CREAM).fillRoundedRect(CX - 520, 150, 1040, 660, 24);
+        art.lineStyle(5, INK).strokeRoundedRect(CX - 520, 150, 1040, 660, 24);
+        art.fillStyle(TEAL).fillRoundedRect(CX - 509, 280, 1018, 435, 15);
+        art.lineStyle(3, INK).strokeRoundedRect(CX - 509, 280, 1018, 435, 15);
+
+        // Printed pegboard dots stay outside the legible vehicle cards.
+        art.fillStyle(CREAM, 0.36);
+        for (let x = CX - 490; x <= CX + 490; x += 14) art.fillCircle(x, 704, 2);
+        for (const x of [CX - 478, CX + 424])
+        {
+            art.fillStyle(DARK_TEAL).fillRoundedRect(x, 177, 54, 8, 4);
+            art.fillStyle(GOLD).fillRoundedRect(x + 3, 178, 48, 3, 2);
+        }
+
+        // Caution stripes beneath the vehicle slots, outside all hit zones.
+        art.fillStyle(INK).fillRoundedRect(CX - 504, 747, 1008, 21, 5);
+        art.fillStyle(GOLD);
+        for (let x = CX - 491; x < CX + 480; x += 29)
+        {
+            art.beginPath().moveTo(x, 750).lineTo(x + 14, 750).lineTo(x + 23, 765).lineTo(x + 9, 765).closePath().fillPath();
+        }
+    }
+
+    private drawCard (x: number, y: number, paint: number, label: number)
+    {
+        const art = this.add.graphics();
+        art.fillStyle(INK).fillRoundedRect(x - 108, y - 87, 220, 182, 14);
+        art.fillStyle(paint).fillRoundedRect(x - 110, y - 90, 220, 180, 14);
+        art.fillStyle(label).fillRoundedRect(x - 108, y + 37, 216, 51, { tl: 0, tr: 0, bl: 12, br: 12 });
+        art.lineStyle(3, INK).strokeRoundedRect(x - 110, y - 90, 220, 180, 14);
+        art.lineBetween(x - 108, y + 37, x + 108, y + 37);
+        art.fillStyle(CREAM, 0.55);
+        for (const i of [-90, 90])
+        {
+            art.fillCircle(x + i, y - 72, 3);
+            art.fillCircle(x + i, y - 60, 2);
+        }
+    }
+
+    private drawWashBadge (x: number, y: number)
+    {
+        const art = this.add.graphics();
+        art.fillStyle(0xf8fbf1).fillCircle(x, y, 38);
+        art.lineStyle(3, INK).strokeCircle(x, y, 38);
+        art.fillStyle(GOLD).fillRoundedRect(x - 26, y - 9, 49, 23, 8);
+        art.lineStyle(3, INK).strokeRoundedRect(x - 26, y - 9, 49, 23, 8);
+        art.fillStyle(0xdc9e49);
+        for (const dx of [-17, -3, 12]) art.fillCircle(x + dx, y + 3, 2);
+        art.fillStyle(0x8dd2de).fillCircle(x + 17, y - 19, 8).fillCircle(x + 1, y - 23, 4);
+        art.lineStyle(2, INK).strokeCircle(x + 17, y - 19, 8).strokeCircle(x + 1, y - 23, 4);
     }
 
     openCarWash ()
