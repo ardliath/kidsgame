@@ -4,7 +4,7 @@ import { Scene } from 'phaser';
 import { buildCarShapes, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
 import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob } from '../deliveries';
-import { buildMap, DEFAULT_MAP, Edge, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
+import { buildMap, CAR_RADIUS, DEFAULT_MAP, Edge, EDGE_ENTRY_INSET, edgeDestination, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
 import { bearingTo, edgeAngle, findNextHop } from '../navigation';
 import { initSfx, playBrake, playCrunch, playSplash } from '../sfx';
 import { loadCarStyle, loadCoins, loadCurrentMap, loadDelivery, loadDemolished, loadDirt, loadExtraRoads, loadFleet, loadFuel, loadNavTarget, NavTarget, pantryExists, saveCoins, saveCurrentMap, saveDelivery, saveDemolished, saveDirt, saveExtraExit, saveExtraRoad, saveExtraRoads, saveFleet, saveFuel, saveGeneratedMap, saveNavTarget, savePantry, saveUnlockedTown, SaveData } from '../storage';
@@ -147,6 +147,8 @@ export class Driving extends Scene
     //  without needing to load anything
     navTarget: NavTarget | null = null;
     allMaps: Record<string, MapData> = {};
+    edgePassages: ReturnType<typeof buildMap>['edgePassages'] = {};
+    private lastInterior = { x: 0, y: 0 };
     compassContainer: Phaser.GameObjects.Container;
     compassNeedle: Phaser.GameObjects.Container;
     compassLabel: Phaser.GameObjects.Text;
@@ -246,7 +248,8 @@ export class Driving extends Scene
         saveCurrentMap(mapId);
         this.map = this.cache.json.get(mapCacheKey(mapId)) as MapData;
 
-        const built = buildMap(this, this.map);
+        const built = buildMap(this, this.map, this.allMaps);
+        this.edgePassages = built.edgePassages;
         this.mapWidth = built.width;
         this.mapHeight = built.height;
         this.startPos = built.start;
@@ -281,6 +284,7 @@ export class Driving extends Scene
         }
 
         this.car = this.buildCar(spawn.x, spawn.y);
+        this.lastInterior = { x: spawn.x, y: spawn.y };
         this.car.rotation = this.heading;
 
         this.dirtSpeckles = [];
@@ -1450,10 +1454,10 @@ export class Driving extends Scene
 
         car.add(this.playerCarArt());
 
-        car.setSize(68, 68);
+        car.setSize(CAR_RADIUS * 2, CAR_RADIUS * 2);
         this.physics.add.existing(car);
 
-        (car.body as Phaser.Physics.Arcade.Body).setCircle(34);
+        (car.body as Phaser.Physics.Arcade.Body).setCircle(CAR_RADIUS);
 
         return car;
     }
@@ -1747,16 +1751,19 @@ export class Driving extends Scene
 
     exitMap (edge: Edge)
     {
-        const target = this.allMaps[this.map.id]?.exits?.[edge];
+        const lateral = edge === 'east' || edge === 'west' ? this.car.y : this.car.x;
+        const targetMap = edgeDestination(this.edgePassages, edge, lateral);
 
-        if (!target || this.transitioning)
+        if (this.transitioning) return;
+        if (!targetMap)
         {
+            (this.car.body as Phaser.Physics.Arcade.Body).reset(this.lastInterior.x, this.lastInterior.y);
+            this.speed = 0;
             return;
         }
 
         this.transitioning = true;
 
-        const targetMap = this.cache.json.get(mapCacheKey(target)) as MapData;
         const targetWidth = targetMap.tiles[0].length * TILE;
         const targetHeight = targetMap.tiles.length * TILE;
 
@@ -1768,15 +1775,15 @@ export class Driving extends Scene
             speed: this.speed
         };
 
-        if (edge === 'east') entry.x = 44;
-        if (edge === 'west') entry.x = targetWidth - 44;
-        if (edge === 'south') entry.y = 44;
-        if (edge === 'north') entry.y = targetHeight - 44;
+        if (edge === 'east') entry.x = EDGE_ENTRY_INSET;
+        if (edge === 'west') entry.x = targetWidth - EDGE_ENTRY_INSET;
+        if (edge === 'south') entry.y = EDGE_ENTRY_INSET;
+        if (edge === 'north') entry.y = targetHeight - EDGE_ENTRY_INSET;
 
         this.cameras.main.fadeOut(180, 16, 32, 39);
 
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            this.scene.restart({ mapId: target, entry });
+            this.scene.restart({ mapId: targetMap.id, entry });
         });
     }
 
@@ -1901,6 +1908,14 @@ export class Driving extends Scene
         }
 
         this.wasHit = hit;
+
+        const interior = CAR_RADIUS * 2;
+        if (this.car.x >= interior && this.car.x <= this.mapWidth - interior
+            && this.car.y >= interior && this.car.y <= this.mapHeight - interior)
+        {
+            this.lastInterior.x = this.car.x;
+            this.lastInterior.y = this.car.y;
+        }
 
         //  Through a gap in the edge walls and off the map = drive to the next town
         const margin = 20;

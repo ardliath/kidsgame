@@ -5,9 +5,11 @@ import { buildCarShapes } from './carShapes';
 import { drawComicShopfront } from './comicShopfront';
 import { drawComicPetrol } from './comicPetrol';
 import { comicTree } from './comicScenery';
-import { loadBuiltHouses, loadDemolished, loadExtraExits, loadExtraRoads, loadExtraSites, loadGeneratedMaps, loadPendingSpecialBuilding, loadPlayerName, loadUnlockedTowns, loadVisitedHouses, saveBuiltHouses, saveDemolished, saveExtraRoads, saveExtraSite, saveExtraSites, savePendingSpecialBuilding } from './storage';
+import { loadBuiltHouses, loadDemolished, loadExtraExits, loadExtraRoads, loadExtraSites, loadFleet, loadGeneratedMaps, loadPendingSpecialBuilding, loadPlayerName, loadUnlockedTowns, loadVisitedHouses, saveBuiltHouses, saveDemolished, saveExtraRoads, saveExtraSite, saveExtraSites, savePendingSpecialBuilding } from './storage';
 
 export const TILE = 200;
+export const CAR_RADIUS = 34;
+export const EDGE_ENTRY_INSET = 44;
 
 //  Every map keeps at least this many plots available to build on
 const MIN_SITES = 3;
@@ -238,6 +240,7 @@ export interface PlacedLandmark
 export interface BuiltMap
 {
     obstacles: Phaser.Physics.Arcade.StaticGroup;
+    edgePassages: EdgePassages;
     width: number;
     height: number;
     start: { x: number; y: number };
@@ -562,7 +565,7 @@ export function generateAdjacentMap (parentMap: MapData, edge: Edge, crossAt: nu
     return { id, data };
 }
 
-export function buildMap (scene: Scene, map: MapData): BuiltMap
+export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMaps(scene)): BuiltMap
 {
     const rows = map.tiles.length;
     const cols = map.tiles[0].length;
@@ -1402,7 +1405,8 @@ export function buildMap (scene: Scene, map: MapData): BuiltMap
     //  fresh each time rather than ever rewriting the static map JSON
     const effectiveExits: Partial<Record<Edge, string>> = { ...map.exits, ...loadExtraExits()[map.id] };
 
-    buildEdgeWalls(scene, map, obstacles, cols, rows, extraRoads, effectiveExits);
+    const edgePassages = findEdgePassages(map, activeMaps, effectiveExits, extraRoads);
+    buildEdgeWalls(scene, obstacles, cols, rows, edgePassages);
     drawSignposts(scene, map, cols, rows, extraRoads, effectiveExits);
 
     const start = map.start
@@ -1424,7 +1428,7 @@ export function buildMap (scene: Scene, map: MapData): BuiltMap
         blockedTiles.delete(key);
     }
 
-    return { obstacles, width, height, start, houses, sites, npcCars, yard, landmarks, unlockMarkers, blockedTiles, extraRoads, tunnelTiles, hiddenTunnelTiles };
+    return { obstacles, edgePassages, width, height, start, houses, sites, npcCars, yard, landmarks, unlockMarkers, blockedTiles, extraRoads, tunnelTiles, hiddenTunnelTiles };
 }
 
 //  The builders' yard: a fenced gravel plot the fleet parks in. The player
@@ -1501,12 +1505,94 @@ function range (start: number, count: number): number[]
     return Array.from({ length: count }, (_, i) => start + i);
 }
 
-//  Invisible walls along each map edge, with openings only where a road
-//  meets an edge that connects to another map
-function buildEdgeWalls (scene: Scene, map: MapData, obstacles: Phaser.Physics.Arcade.StaticGroup, cols: number, rows: number, extraRoads: Set<string>, exits: Partial<Record<Edge, string>>)
-{
-    const isRoadTile = (c: number, r: number) => extraRoads.has(`${c},${r}`) || map.tiles[r][c] === 'R';
+type EdgePassages = Partial<Record<Edge, { target: MapData; open: boolean[] }>>;
 
+function findEdgePassages (map: MapData, maps: Record<string, MapData>, exits: Partial<Record<Edge, string>>, localRoads: Set<string>): EdgePassages
+{
+    const built = loadBuiltHouses();
+    const demolished = new Set(loadDemolished());
+    const roads = loadExtraRoads();
+    const sites = loadExtraSites();
+    const parked = Object.values(loadFleet().parked);
+    const passages: EdgePassages = {};
+
+    const footprint = (m: MapData, col: number, row: number): MapObject | undefined =>
+        m.objects?.find(o => col >= o.col && col < o.col + (o.w ?? (o.type === 'yard' ? 3 : 1))
+            && row >= o.row && row < o.row + (o.h ?? (o.type === 'yard' ? 2 : 1)));
+
+    const passable = (m: MapData, edge: Edge, index: number): boolean => {
+        const col = edge === 'west' ? 0 : edge === 'east' ? m.tiles[0].length - 1 : index;
+        const row = edge === 'north' ? 0 : edge === 'south' ? m.tiles.length - 1 : index;
+        const tile = m.tiles[row]?.[col];
+        if (!tile || m.cars?.some(car => car.col === col && car.row === row)) return false;
+
+        const object = footprint(m, col, row);
+        // The yard can contain the player's parked vehicles right at the edge.
+        if (object?.type === 'yard') return false;
+
+        if (object)
+        {
+            const id = object.id ?? `${m.id}-${object.type === 'house' ? 'object' : object.type}-${m.objects!.indexOf(object)}`;
+            if (built[id] || (object.type !== 'site' && !demolished.has(id))) return false;
+        }
+
+        const paved = m.id === map.id ? localRoads.has(`${col},${row}`)
+            : !object && roads[m.id]?.some(t => t.col === col && t.row === row && (t.tunnel || tile === '.'));
+        if (paved) return true;
+        if (!object && sites[m.id]?.some(t => t.col === col && t.row === row && built[t.id])) return false;
+        if (tile === 'H' || m.legend?.[tile]?.type === 'house')
+        {
+            const id = `${m.id}-house-${col}x${row}`;
+            return demolished.has(id) && !built[id];
+        }
+        return tile === '.' || tile === 'S' || tile === 'R';
+    };
+
+    const parkedAtArrival = (m: MapData, edge: Edge, i: number): boolean => {
+        const horizontal = edge === 'east' || edge === 'west';
+        const depth = horizontal ? m.tiles[0].length * TILE : m.tiles.length * TILE;
+        const arrival = edge === 'east' || edge === 'south' ? EDGE_ENTRY_INSET : depth - EDGE_ENTRY_INSET;
+        return parked.some(spot => {
+            if (spot.mapId !== m.id) return false;
+            const across = horizontal ? spot.y : spot.x;
+            const along = horizontal ? spot.x : spot.y;
+            // The longest parked vehicle has a 70 px half-length.
+            const clearance = 70 + CAR_RADIUS;
+            return Math.abs(along - arrival) <= clearance
+                && across + clearance >= i * TILE && across - clearance <= (i + 1) * TILE;
+        });
+    };
+
+    for (const edge of Object.keys(exits) as Edge[])
+    {
+        const target = maps[exits[edge]!];
+        if (!target) continue;
+        const count = edge === 'east' || edge === 'west' ? map.tiles.length : map.tiles[0].length;
+        const open = Array.from({ length: count }, (_, i) =>
+            passable(map, edge, i) && passable(target, OPPOSITE_EDGE[edge], i) && !parkedAtArrival(target, edge, i));
+        passages[edge] = { target, open };
+    }
+
+    return passages;
+}
+
+export function edgeDestination (passages: EdgePassages, edge: Edge, lateral: number): MapData | undefined
+{
+    const passage = passages[edge];
+    if (!passage) return undefined;
+
+    // Keep the full car footprint within the same corridor that the edge walls open.
+    const first = Math.floor((lateral - CAR_RADIUS) / TILE);
+    const last = Math.floor((lateral + CAR_RADIUS) / TILE);
+    for (let i = first; i <= last; i++)
+    {
+        if (!passage.open[i]) return undefined;
+    }
+    return passage.target;
+}
+
+function buildEdgeWalls (scene: Scene, obstacles: Phaser.Physics.Arcade.StaticGroup, cols: number, rows: number, passages: EdgePassages)
+{
     const width = cols * TILE;
     const height = rows * TILE;
 
@@ -1537,10 +1623,10 @@ function buildEdgeWalls (scene: Scene, map: MapData, obstacles: Phaser.Physics.A
         }
     };
 
-    buildEdge(cols, c => isRoadTile(c, 0) && !!exits.north, (center, length) => addWall(center, 0, length, 60));
-    buildEdge(cols, c => isRoadTile(c, rows - 1) && !!exits.south, (center, length) => addWall(center, height, length, 60));
-    buildEdge(rows, r => isRoadTile(0, r) && !!exits.west, (center, length) => addWall(0, center, 60, length));
-    buildEdge(rows, r => isRoadTile(cols - 1, r) && !!exits.east, (center, length) => addWall(width, center, 60, length));
+    buildEdge(cols, c => !!passages.north?.open[c], (center, length) => addWall(center, 0, length, 60));
+    buildEdge(cols, c => !!passages.south?.open[c], (center, length) => addWall(center, height, length, 60));
+    buildEdge(rows, r => !!passages.west?.open[r], (center, length) => addWall(0, center, 60, length));
+    buildEdge(rows, r => !!passages.east?.open[r], (center, length) => addWall(width, center, 60, length));
 }
 
 //  A small sign naming the town on the other side of each exit, derived
