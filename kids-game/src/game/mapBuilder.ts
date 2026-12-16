@@ -1,3 +1,5 @@
+import { drawComicHouseRoof } from './comicHouse';
+import { comicSand, comicSurf } from './comicBeach';
 import { COMIC_ASPHALT, COMIC_CENTRE_LINE, COMIC_KERB } from './comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
@@ -970,15 +972,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         }
         else if (!player)
         {
-            //  Roof ridge along the long axis
-            if (hw >= hh)
-            {
-                scene.add.rectangle(hx, hy, hw - 16, 12, darker);
-            }
-            else
-            {
-                scene.add.rectangle(hx, hy, 12, hh - 16, darker);
-            }
+            drawComicHouseRoof(scene, hx, hy, hw, hh, colour);
         }
 
         //  Front door on the facing side
@@ -1151,14 +1145,28 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             }
             else if (t === 'S')
             {
-                scene.add.rectangle(cx, cy, TILE, TILE, 0xffe082);
+                const sandyBeach = map.id === 'beach-town';
+                scene.add.rectangle(cx, cy, TILE, TILE, sandyBeach ? 0xf6d894 : 0xffe082);
+                if (sandyBeach) comicSand(scene, cx, cy, c * 13 + r * 17);
             }
             else if (t === 'W')
             {
-                scene.add.rectangle(cx, cy, TILE, TILE, 0x29b6f6);
+                const sandyBeach = map.id === 'beach-town';
+                scene.add.rectangle(cx, cy, TILE, TILE, sandyBeach ? 0x4daeb5 : 0x29b6f6);
 
-                //  A little wave line for texture
-                scene.add.rectangle(cx - 40 + ((c * 13 + r * 7) % 80), cy - 30 + ((c * 31 + r * 17) % 60), 44, 6, 0x81d4fa);
+                if (sandyBeach)
+                {
+                    // Foam follows the sand boundary, never the offshore tiles.
+                    if (tileAt(c, r - 1) === 'S') comicSurf(scene, cx, cy, TILE, 0);
+                    if (tileAt(c + 1, r) === 'S') comicSurf(scene, cx, cy, TILE, 1);
+                    if (tileAt(c, r + 1) === 'S') comicSurf(scene, cx, cy, TILE, 2);
+                    if (tileAt(c - 1, r) === 'S') comicSurf(scene, cx, cy, TILE, 3);
+                }
+                else
+                {
+                    //  A little wave line for texture in other towns.
+                    scene.add.rectangle(cx - 40 + ((c * 13 + r * 7) % 80), cy - 30 + ((c * 31 + r * 17) % 60), 44, 6, 0x81d4fa);
+                }
 
                 const water = scene.add.rectangle(cx, cy, TILE, TILE);
                 solid(water);
