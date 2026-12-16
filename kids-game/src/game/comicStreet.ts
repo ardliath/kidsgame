@@ -46,12 +46,11 @@ export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:n
     const west=edge==='west',east=edge==='east',north=edge==='north';
     const side=west||east;
     const hasDrive=w>=250 && h>=250 && edge!==undefined;
-    const ink=0x594e43,stone=0xcbad7c,pale=0xe7cfa4,grass=0x82a760;
+    const ink=0x594e43,stone=0xcbad7c,pale=0xe7cfa4;
     const seed=Array.from(id).reduce((v,c)=>Math.imul(v,31)+c.charCodeAt(0)|0,14637);
     const R=rand(seed);
     const layout=(seed>>>0)%3;
     const ground=scene.add.graphics().setName(id+'-plot').setData('houseId',id);
-    ground.fillStyle([grass,0x90a363,0xb9a785][layout],.94).fillRoundedRect(l+6,t+5,w-12,h-8,14);
     ground.fillStyle(0x4b6345,.22).fillEllipse(b.x+13,b.y+18,b.w*1.1,b.h*.96);
     const driveWidth=102, cy=y+58, sideX=r-78;
     const drive = !hasDrive ? null
@@ -63,19 +62,68 @@ export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:n
         ground.fillStyle(0x93877a).fillRoundedRect(drive.x,drive.y,drive.w,drive.h,5);
         ground.fillStyle(0xb8a68e).fillRoundedRect(drive.x+3,drive.y+3,drive.w-6,drive.h-6,4);
     }
-    for(let i=0;i<145;i++){
-        const xx=l+12+R()*(w-24), yy=t+12+R()*(h-24);
-        const onDrive=drive && xx>drive.x&&xx<drive.x+drive.w&&yy>drive.y&&yy<drive.y+drive.h;
-        ground.fillStyle(onDrive?0x685d54:(layout===2?(i%2?0x8d785d:0xe1cba4):(i%2?0x506e46:0xc5bf74)),onDrive?.23:.35)
-            .fillEllipse(xx,yy,2+R()*8,1+R()*2.5);
+    if(drive) for(let i=0;i<42;i++){
+        const xx=drive.x+8+R()*Math.max(0,drive.w-16), yy=drive.y+8+R()*Math.max(0,drive.h-16);
+        ground.fillStyle(0x685d54,.23).fillEllipse(xx,yy,2+R()*7,1+R()*2);
     }
-    // A separate stepping-stone path from the garden gate to the front door.
     const door=b.y+b.h/2, gateX=side?b.x-20:b.x-13;
-    for(let yy=door+9;yy<f-3;yy+=16) {
-        if(drive && yy>drive.y && yy<drive.y+drive.h && b.x>drive.x && b.x<drive.x+drive.w) continue;
-        const xx=b.x+(gateX-b.x)*(yy-door)/Math.max(1,f-door);
-        ground.fillStyle(0x6c634d,.5).fillRoundedRect(xx-15,yy,30,12,4);
-        ground.fillStyle(pale).fillRoundedRect(xx-16,yy-2,30,10,4);
+    const stepping:{x:number;y:number}[]=[];
+    for(let yy=door+9;yy<f-6;yy+=layout===1?14:17) {
+        const progress=(yy-door)/Math.max(1,f-door), wobble=Math.sin(progress*Math.PI)*[0,-16,20][layout];
+        const xx=b.x+(gateX-b.x)*progress+wobble;
+        if(xx-16<l+4 || xx+16>r-4 || (drive && yy+8>drive.y && yy-7<drive.y+drive.h
+            && xx+16>drive.x && xx-16<drive.x+drive.w)) continue;
+        stepping.push({x:xx,y:yy});
+        ground.fillStyle(0x6c634d,.45).fillRoundedRect(xx-13,yy+1,28,11,4);
+        if(layout===2) {
+            ground.fillStyle(pale).fillEllipse(xx,yy,28,13);
+        } else {
+            ground.fillStyle(pale).fillRoundedRect(xx-15,yy-2,29,10,layout===1?2:4);
+        }
+    }
+    const free=(xx:number,yy:number,hx:number,hy:number)=> xx-hx>l+4 && xx+hx<r-4 && yy-hy>t+4 && yy+hy<f-4
+        && !(Math.abs(xx-b.x)<b.w/2+hx && Math.abs(yy-b.y)<b.h/2+hy)
+        && !(drive && xx+hx>drive.x && xx-hx<drive.x+drive.w && yy+hy>drive.y && yy-hy<drive.y+drive.h)
+        && !stepping.some(p=>Math.abs(p.x-xx)<hx+16 && Math.abs(p.y-yy)<hy+8);
+    const anchors=[[l+w*.18,t+h*.22],[r-w*.18,t+h*.22],[l+w*.20,f-h*.24],[r-w*.20,f-h*.24]];
+    const used:number[][]=[];
+    if(layout===2) {
+        const hx=Math.min(29,w*.12), hy=Math.min(18,h*.095);
+        const candidates=[...anchors];
+        for(const yy of [.18,.30,.46,.60,.76,.87]) {
+            for(const xx of [.17,.29,.41,.59,.71,.83]) candidates.push([l+w*xx,t+h*yy]);
+        }
+        const pond=candidates.find(([px,py])=>free(px,py,hx+4,hy+5));
+        if(pond) {
+            const [px,py]=pond;
+            ground.setData('gardenPond',true);
+            const shape=(scale:number,c:number,dy:number)=>{
+                ground.fillStyle(c).beginPath();
+                for(let z=0;z<12;z++){
+                    const a=z*Math.PI/6, radius=1+.12*Math.sin(3*a)+.08*Math.cos(5*a);
+                    const tx=px+hx*radius*scale*Math.cos(a), ty=py+dy+hy*radius*scale*Math.sin(a);
+                    if(z===0) ground.moveTo(tx,ty); else ground.lineTo(tx,ty);
+                }
+                ground.closePath().fillPath();
+            };
+            shape(1.12,0x56704c,3);shape(1.02,0xb7aa83,0);shape(.88,0x3e8190,0);shape(.72,0x67a6a4,-2);
+            ground.lineStyle(1.5,0xc9e1c7,.85).lineBetween(px-hx*.36,py-hy*.18,px+hx*.19,py-hy*.22);
+            ground.lineStyle(1,0xc9e1c7,.67).lineBetween(px+hx*.14,py+hy*.30,px+hx*.49,py+hy*.23);
+            used.push([px,py,hx+6,hy+7]);
+        }
+    }
+    if(layout!==1) {
+        const tree=anchors.slice().reverse().find(([tx,ty])=>free(tx,ty-7,19,25)
+            && !used.some(([ux,uy,hw,hh])=>Math.abs(tx-ux)<hw+19 && Math.abs(ty-uy)<hh+25));
+        if(tree) {
+            const [tx,ty]=tree;
+            ground.fillStyle(0x415846,.30).fillEllipse(tx+9,ty+10,33,13);
+            ground.lineStyle(4,0x694c3c).lineBetween(tx,ty+10,tx,ty-11);
+            ground.fillStyle(0x3d5a48).fillEllipse(tx,ty-11,32,31);
+            ground.fillStyle(0x69865a).fillEllipse(tx-3,ty-14,26,25);
+            ground.fillStyle(0x9baa6a,.82).fillEllipse(tx-7,ty-19,12,9);
+            used.push([tx,ty-7,19,25]);
+        }
     }
     const sw=Math.min(65,w*.16), br=Math.min(100,w*.23);
     const beds=layout===0
@@ -86,9 +134,8 @@ export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:n
         : [[l+w*.22,t+h*.23,sw],[l+w*.22,t+h*.38,sw],
             [r-w*.22,t+h*.23,sw],[r-w*.22,t+h*.38,sw]];
     for(const [index,[bx,by,bw]] of beds.entries()) {
-        if (bx-bw/2<l+5 || bx+bw/2>r-5 || by-32<t || by+16>f-5
-            || (drive && bx+bw/2>drive.x && bx-bw/2<drive.x+drive.w
-                && by+16>drive.y && by-32<drive.y+drive.h)) continue;
+        if(!free(bx,by-5,bw/2+6,22)
+            || used.some(([ux,uy,hw,hh])=>Math.abs(bx-ux)<hw+bw/2+6 && Math.abs(by-5-uy)<hh+22)) continue;
         const kind=layout===2?3:((seed>>>index*5)%4+index)%4, size=Math.min(1,bw/76);
         const palette=[
             [0x395946,0x587446,0x8c9b58,0xd48d8e],
@@ -97,8 +144,8 @@ export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:n
             [0x4e5738,0x798348,0xa8a955,0xe3c698]
         ][kind];
         ground.fillStyle(0x4c493f,.24).fillEllipse(bx+3,by+8,bw+12,28);
-        ground.fillStyle(0x705844,.86).fillEllipse(bx,by+3,bw,26);
-        ground.lineStyle(1,0xc5aa7e,.7).strokeEllipse(bx,by+2,bw-3,24);
+        ground.fillStyle(0x6b5b46,.70).fillEllipse(bx,by+3,bw*.91,22);
+        ground.fillStyle(0x6b5b46,.56).fillEllipse(bx+bw*.24,by+2,bw*.44,18);
         const count=[3,5,4,6][kind];
         for(let i=0;i<count;i++){
             const xx=bx+(i/(count-1)-.5)*bw*.66+(R()-.5)*6;

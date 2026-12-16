@@ -21,7 +21,7 @@ export function drawComicStreetShop (scene: Scene, x: number, y: number, w: numb
     const width=w,height=h;
     const l = -width / 2 + 6, r = -l, n = -height / 2 + 6, f = -n;
     const wall = f - Math.min(55, height * 0.38);
-    const ridge = wall - (wall - n) * 0.55;
+    const ridge = n + (wall - n) * 0.46;
     const end = Math.min(16, width * 0.08);
     const polygon = (coords: [number, number][], fill: number, stroke = 3) => {
         const points = coords.map(([a, b]) => new PhaserMath.Vector2(a, b));
@@ -39,25 +39,34 @@ export function drawComicStreetShop (scene: Scene, x: number, y: number, w: numb
     g.fillStyle(ink, 0.22).fillRoundedRect(l + 5, n + 6, r - l + 1, f - n + 1, 4);
     polygon([[l, wall], [r - end, wall], [r - end, f], [l, f]], cream);
     polygon([[r - end, wall], [r, wall - 8], [r, f - 7], [r - end, f]], 0xa18a79);
-    polygon([[l, n], [r - end, n], [r - end * 2, ridge], [l + end, ridge]], dark);
-    polygon([[l, wall], [l + end, ridge], [r - end * 2, ridge], [r, wall - 5]], roof, 4);
-    polygon([[r - end, n], [r, wall - 5], [r - end * 2, ridge]], dark);
-    g.lineStyle(2, cream, 0.46).lineBetween(l + end, ridge, r - end * 2, ridge);
+    // One gable spans the footprint. Both slopes share the same long ridge,
+    // and the right end reads as a narrow gable return rather than another roof.
+    const rearLeft = l + end;
+    const rearRight = r - 3;
+    const ridgeLeft = l + end * 0.5;
+    const ridgeRight = r;
+    const frontRight = r - end;
+    polygon([[rearLeft, n], [rearRight, n], [ridgeRight, ridge], [ridgeLeft, ridge]], dark, 2.5);
+    polygon([[ridgeLeft, ridge], [ridgeRight, ridge], [frontRight, wall], [l, wall]], roof, 2.5);
+    polygon([[rearRight, n], [ridgeRight, ridge], [frontRight, wall]], 0x8e786b, 2.5);
+    g.lineStyle(1.7, cream, 0.62).lineBetween(ridgeLeft + 3, ridge - 1, ridgeRight - 4, ridge - 1);
+    g.lineStyle(3.5, ink).lineBetween(l, wall, frontRight, wall);
+
+    // A few even seams trace the near slope and stop short of ridge and eaves.
     if (kind === 'chinese')
     {
-        for (let i = 1; i < 5; i++)
-        {
-            const t = i / 5, yy = ridge + (wall - ridge) * t;
-            g.lineStyle(2, dark).lineBetween(l + end * (1 - t), yy, r - end * 2 * (1 - t) - 4, yy - t * 5);
-        }
-        polygon([[l - 2, wall - 5], [r, wall - 9], [r, wall - 4], [l, wall + 2]], awning, 2);
+        const mid = (ridge + wall) / 2;
+        g.lineStyle(1.5, dark, 0.8).lineBetween((ridgeLeft + l) / 2 + 6, mid, (ridgeRight + frontRight) / 2 - 6, mid);
     }
     else
     {
-        const gap = kind === 'cafe' ? 21 : kind === 'chippy' ? 38 : 29;
-        for (let a = l + end + 8; a <= r - end * 2 - 5; a += gap)
+        const seams = kind === 'chippy' ? 2 : 3;
+        for (let i = 1; i <= seams; i++)
         {
-            g.lineStyle(2, cream, 0.32).lineBetween(a, ridge + 4, a - 5, wall - 5);
+            const t = i / (seams + 1);
+            const top = ridgeLeft + (ridgeRight - ridgeLeft) * t;
+            const lower = l + (frontRight - l) * t;
+            g.lineStyle(1.3, dark, 0.42).lineBetween(top, ridge + 5, lower, wall - 5);
         }
     }
 
