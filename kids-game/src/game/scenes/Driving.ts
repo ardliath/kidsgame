@@ -3,6 +3,7 @@ import { STREET_DEPTH } from '../comicStreet';
 import { COMIC_ASPHALT } from '../comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { streetLife, type StreetActor } from '../streetLife';
 import { streetCarShapes, faceStreetVehicle, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
 import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob } from '../deliveries';
@@ -163,6 +164,7 @@ export class Driving extends Scene
     private bubblePaint = '';
     bubbleTarget: ActionTarget | null = null;
     transitioning = false;
+    private streetActors: StreetActor[] = [];
     sceneData: DrivingData = {};
 
     //  The GPS: where the compass is currently pointing, and every town's
@@ -331,6 +333,7 @@ export class Driving extends Scene
         this.physics.add.collider(this.car, built.obstacles);
 
         this.setupNpcCars(built.npcCars, built.obstacles);
+        this.streetActors = streetLife(this, mapId);
         this.setupParkedFleet(built.yard);
 
         //  Repaint the owned fleet when the options screen changes its colour
@@ -1990,6 +1993,7 @@ export class Driving extends Scene
         const dt = delta / 1000;
 
         this.updateNpcCars(dt);
+        for (const actor of this.streetActors) actor.tick(Math.min(dt, .05));
 
         const steering = (this.registry.get('steering') as number) ?? 0;
         const throttle = (this.registry.get('throttle') as number) ?? 0;

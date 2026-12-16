@@ -16,7 +16,7 @@ Wishlist, not a release commitment. Deliver one playable improvement at a time. 
 
 ## 3. People and animals on the streets
 
-- **First release: a few walkers and a dog.** Reuse the interior walk animation where it fits. Give them short, authored pavement loops near existing buildings. Draw them at street scale, with ground shadows and correct overlap behind buildings and trees. Start with no vehicle or player collisions.
+- **Released: walkers and a dog.** Walkers use short pavement routes in the five named towns and share the indoor walk frames. Dogs trot in Home Town and Beach Town. They're scenery, not obstacles. Procedurally generated towns don't get guessed routes.
 - **Next: more residents and animals.** Add cats in gardens, people walking between shops and occasional safe crossings. Consider routing around player landscaping only when the fixed routes work well. Keep the active population small and check touch responsiveness on a tablet-sized viewport.
 
 ## Ship order
