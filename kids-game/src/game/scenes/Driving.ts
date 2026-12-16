@@ -1,3 +1,4 @@
+import { COMIC_ASPHALT } from '../comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapes, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
@@ -814,10 +815,10 @@ export class Driving extends Scene
 
         playSplash();
 
-        //  Instant plain-grey feedback (proper kerbs/lines come on the rebuild)
+        //  Instant asphalt preview (proper kerbs/lines come on the rebuild)
         const x = (col + 0.5) * TILE;
         const y = (row + 0.5) * TILE;
-        const tile = this.add.rectangle(x, y, TILE, TILE, 0x555555).setDepth(1).setScale(0);
+        const tile = this.add.rectangle(x, y, TILE, TILE, COMIC_ASPHALT).setDepth(1).setScale(0);
         this.tweens.add({ targets: tile, scaleX: 1, scaleY: 1, duration: 140, ease: 'Back.Out' });
 
         const marker = this.unlockMarkers.find(m => m.col === col && m.row === row);

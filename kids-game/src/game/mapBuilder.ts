@@ -1,3 +1,4 @@
+import { COMIC_ASPHALT, COMIC_CENTRE_LINE, COMIC_KERB } from './comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapes } from './carShapes';
@@ -1058,27 +1059,27 @@ export function buildMap (scene: Scene, map: MapData): BuiltMap
             }
             else if (t === 'R')
             {
-                scene.add.rectangle(cx, cy, TILE, TILE, 0x555555);
+                scene.add.rectangle(cx, cy, TILE, TILE, COMIC_ASPHALT);
 
                 //  Kerbs along edges that meet grass
                 if (tileAt(c, r - 1) !== null && !isRoad(c, r - 1) && tileAt(c, r - 1) !== 'W')
                 {
-                    scene.add.rectangle(cx, r * TILE + 6, TILE, 12, 0x9e9e9e);
+                    scene.add.rectangle(cx, r * TILE + 6, TILE, 12, COMIC_KERB);
                 }
 
                 if (tileAt(c, r + 1) !== null && !isRoad(c, r + 1) && tileAt(c, r + 1) !== 'W')
                 {
-                    scene.add.rectangle(cx, (r + 1) * TILE - 6, TILE, 12, 0x9e9e9e);
+                    scene.add.rectangle(cx, (r + 1) * TILE - 6, TILE, 12, COMIC_KERB);
                 }
 
                 if (tileAt(c - 1, r) !== null && !isRoad(c - 1, r) && tileAt(c - 1, r) !== 'W')
                 {
-                    scene.add.rectangle(c * TILE + 6, cy, 12, TILE, 0x9e9e9e);
+                    scene.add.rectangle(c * TILE + 6, cy, 12, TILE, COMIC_KERB);
                 }
 
                 if (tileAt(c + 1, r) !== null && !isRoad(c + 1, r) && tileAt(c + 1, r) !== 'W')
                 {
-                    scene.add.rectangle((c + 1) * TILE - 6, cy, 12, TILE, 0x9e9e9e);
+                    scene.add.rectangle((c + 1) * TILE - 6, cy, 12, TILE, COMIC_KERB);
                 }
 
                 //  Centre-line dashes on straight stretches only
@@ -1089,11 +1090,11 @@ export function buildMap (scene: Scene, map: MapData): BuiltMap
 
                 if (n && s && !e && !w)
                 {
-                    scene.add.rectangle(cx, cy, 8, 60, 0xffffff);
+                    scene.add.rectangle(cx, cy, 8, 60, COMIC_CENTRE_LINE);
                 }
                 else if (e && w && !n && !s)
                 {
-                    scene.add.rectangle(cx, cy, 60, 8, 0xffffff);
+                    scene.add.rectangle(cx, cy, 60, 8, COMIC_CENTRE_LINE);
                 }
 
                 //  Two roads crossing — visual only, never a solid() call,
