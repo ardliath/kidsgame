@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { drawIndoorResident, applianceShell, indoorPaper, portraitWindow, roomFinish } from '../seasideIndoorArt';
 import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { RecipeDef } from '../recipes';
@@ -65,7 +66,7 @@ export class Interior extends Scene
         //  Lazily generate the inside of this house, then keep it forever
         this.spec = loadInteriors()[this.houseId] ?? this.generateSpec();
 
-        this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x102027);
+        indoorPaper(this, GAME_WIDTH, GAME_HEIGHT);
 
         this.createPlayer();
         this.showFloor(0);
@@ -192,27 +193,13 @@ export class Interior extends Scene
     {
         const layer = this.floorLayer;
         const cx = (room.x0 + room.x1) / 2;
-        const w = room.x1 - room.x0;
 
-        //  Wallpaper
-        layer.add(this.add.rectangle(cx, (WALL_TOP + FLOOR_Y) / 2, w, FLOOR_Y - WALL_TOP, this.spec.tints[room.type] ?? 0xfff3e0));
+        layer.add(roomFinish(this, room.x0, room.x1, WALL_TOP, FLOOR_Y,
+            this.spec.tints[room.type] ?? 0xfff3e0, room.type === 'kitchen' || room.type === 'bathroom'));
 
-        //  Kitchen and bathroom get tiled floors, everyone else gets wood
-        if (room.type === 'kitchen' || room.type === 'bathroom')
-        {
-            for (let x = room.x0; x < room.x1 - 20; x += 40)
-            {
-                const shade = ((x / 40) % 2 === 0) ? 0xeceff1 : 0xb0bec5;
-                layer.add(this.add.rectangle(x + 20, FLOOR_Y - 8, 40, 16, shade));
-            }
-        }
-
-        //  A window in every proper room
         if (room.type !== 'hall' && room.type !== 'stairs' && room.type !== 'landing')
         {
-            layer.add(this.add.rectangle(cx, 420, 130, 110, 0x81d4fa).setStrokeStyle(8, 0xffffff));
-            layer.add(this.add.rectangle(cx, 420, 6, 110, 0xffffff));
-            layer.add(this.add.rectangle(cx, 420, 130, 6, 0xffffff));
+            layer.add(portraitWindow(this, cx, 420));
         }
 
         switch (room.type)
@@ -237,13 +224,13 @@ export class Interior extends Scene
         const left = room.x0 + 20;
 
         //  Fridge
-        layer.add(this.add.rectangle(left + 50, FLOOR_Y - 95, 90, 190, 0xcfd8dc).setStrokeStyle(4, 0x90a4ae));
+        layer.add(applianceShell(this, left + 50, FLOOR_Y - 95, 90, 190, 0xb7c9ae, 'comic-home-fridge'));
         layer.add(this.add.rectangle(left + 50, FLOOR_Y - 130, 90, 4, 0x90a4ae));
         layer.add(this.add.rectangle(left + 82, FLOOR_Y - 105, 6, 40, 0x78909c));
 
         //  Cooker: oven door, knobs and a hob on top
         const cookerX = left + 145;
-        layer.add(this.add.rectangle(cookerX, FLOOR_Y - 65, 90, 130, 0xeceff1).setStrokeStyle(4, 0xb0bec5));
+        layer.add(applianceShell(this, cookerX, FLOOR_Y - 65, 90, 130, 0xc68d73, 'comic-home-cooker'));
         layer.add(this.add.rectangle(cookerX, FLOOR_Y - 50, 62, 56, 0x455a64).setStrokeStyle(4, 0x263238));
         layer.add(this.add.rectangle(cookerX, FLOOR_Y - 132, 90, 8, 0x455a64));
 
@@ -358,7 +345,7 @@ export class Interior extends Scene
 
         //  Bed
         const layer = this.floorLayer;
-        layer.add(this.add.rectangle(cx - 60, FLOOR_Y - 35, 230, 46, 0x8d6e63).setStrokeStyle(4, 0x5d4037));
+        layer.add(applianceShell(this, cx - 60, FLOOR_Y - 35, 230, 46, 0xb18564, 'comic-home-bed'));
         layer.add(this.add.rectangle(cx - 60, FLOOR_Y - 66, 230, 26, 0xeceff1));
         layer.add(this.add.rectangle(cx - 145, FLOOR_Y - 74, 44, 20, 0xfff9c4));
         layer.add(this.add.rectangle(cx - 172, FLOOR_Y - 70, 14, 130, 0x5d4037));
@@ -381,7 +368,7 @@ export class Interior extends Scene
         const cx = (room.x0 + room.x1) / 2;
 
         //  Bath with taps and a duck
-        layer.add(this.add.rectangle(cx - 40, FLOOR_Y - 40, 200, 70, 0xffffff).setStrokeStyle(5, 0xb0bec5));
+        layer.add(applianceShell(this, cx - 40, FLOOR_Y - 40, 200, 70, 0xe8dfce, 'comic-home-bath'));
         layer.add(this.add.rectangle(cx - 40, FLOOR_Y - 78, 210, 10, 0xcfd8dc));
         layer.add(this.add.rectangle(cx + 52, FLOOR_Y - 92, 8, 24, 0x90a4ae));
         layer.add(this.add.circle(cx - 60, FLOOR_Y - 86, 9, 0xffeb3b));
@@ -414,7 +401,7 @@ export class Interior extends Scene
         const layer = this.floorLayer;
         const dark = Phaser.Display.Color.IntegerToColor(this.houseColour).darken(25).color;
 
-        layer.add(this.add.rectangle(x, FLOOR_Y - 40, 210, 60, this.houseColour).setStrokeStyle(4, dark));
+        layer.add(applianceShell(this, x, FLOOR_Y - 40, 210, 60, this.houseColour, 'comic-home-sofa'));
         layer.add(this.add.rectangle(x, FLOOR_Y - 82, 210, 26, this.houseColour).setStrokeStyle(4, dark));
         layer.add(this.add.rectangle(x - 55, FLOOR_Y - 52, 90, 24, dark));
         layer.add(this.add.rectangle(x + 55, FLOOR_Y - 52, 90, 24, dark));
@@ -531,15 +518,7 @@ export class Interior extends Scene
     {
         const layer = this.floorLayer;
 
-        const parts = [
-            this.add.rectangle(-10, -22, 14, 44, 0x455a64),
-            this.add.rectangle(10, -22, 14, 44, 0x455a64),
-            this.add.rectangle(0, -78, 46, 72, person.shirt).setStrokeStyle(3, 0x263238),
-            this.add.circle(0, -134, 26, person.skin),
-            this.add.rectangle(0, -152, 50, 14, person.hair),
-            this.add.circle(-9, -138, 3, 0x263238),
-            this.add.circle(9, -138, 3, 0x263238)
-        ];
+        const parts = drawIndoorResident(this, person.shirt, person.skin, person.hair);
 
         const body = this.add.container(person.x, FLOOR_Y, parts);
         layer.add(body);

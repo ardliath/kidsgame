@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { comicShopkeeper } from '../comicShopPeople';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { parseColour } from '../mapBuilder';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
@@ -86,24 +87,7 @@ export class Chinese extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        //  A red-and-gold takeaway counter, lanterns strung along the top
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xfff3e0);
-
-        for (let x = 0; x < GAME_WIDTH; x += 90)
-        {
-            this.add.rectangle(x + 45, 150, 90, 300, (x / 90) % 2 === 0 ? 0xffccbc : 0xfff3e0);
-        }
-
-        for (let x = 80; x < GAME_WIDTH; x += 160)
-        {
-            this.add.rectangle(x, 40, 6, 40, 0x5d4037);
-            this.add.ellipse(x, 76, 44, 54, 0xd32f2f).setStrokeStyle(3, 0xb71c1c);
-            this.add.rectangle(x, 100, 10, 14, 0xffd54f);
-        }
-
-        const shopDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
-        this.add.rectangle(CX, 860, GAME_WIDTH, 200, 0x37474f);
-        this.add.rectangle(CX, 762, GAME_WIDTH, 16, shopDark);
+        this.drawTakeawayRoom();
 
         this.instructionText('Order some Chinese food!');
 
@@ -161,19 +145,98 @@ export class Chinese extends Scene
         this.add.zone(x, 850, 120, 200).setInteractive().on('pointerdown', () => this.close());
     }
 
+    drawTakeawayRoom ()
+    {
+        const art = this.add.graphics().setName('comic-takeaway-room');
+        const ink = 0x252032;
+        art.fillStyle(0xfff1d1).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+        art.fillStyle(0xe7cbaa).fillRect(0, 0, 500, 750);
+        art.lineStyle(2, 0xba917c, 0.35);
+        for (let y = 130; y < 745; y += 40)
+        {
+            art.lineBetween(0, y, 500, y);
+            for (let x = (y % 80 === 10 ? 0 : 42); x < 500; x += 84) art.lineBetween(x, y, x, y + 40);
+        }
+
+        // A pass-through window, tiled wall and wooden counter read as one room.
+        art.fillStyle(ink, 0.28).fillRoundedRect(127, 175, 390, 180, 14);
+        art.fillStyle(0x365a58).fillRoundedRect(112, 163, 390, 180, 14);
+        art.lineStyle(5, ink).strokeRoundedRect(112, 163, 390, 180, 14);
+        art.fillStyle(0xabc7ad).fillRect(129, 185, 356, 139);
+        art.lineStyle(3, ink).strokeRect(129, 185, 356, 139);
+        art.fillStyle(0x788f82).fillRect(134, 265, 346, 55);
+        art.lineStyle(3, ink).lineBetween(135, 265, 478, 265);
+        for (const x of [187, 255, 393])
+        {
+            art.fillStyle(0xe6bd80).fillRoundedRect(x - 24, 282, 48, 27, 5);
+            art.lineStyle(2, ink).strokeRoundedRect(x - 24, 282, 48, 27, 5);
+            art.lineBetween(x - 24, 293, x + 24, 293);
+        }
+        for (const x of [74, 540])
+        {
+            art.lineStyle(3, ink).lineBetween(x, 0, x, 102);
+            art.fillStyle(0xd65751).fillEllipse(x, 126, 43, 55);
+            art.lineStyle(3, ink).strokeEllipse(x, 126, 43, 55);
+            art.lineStyle(2, 0xf1a17c).strokeEllipse(x, 126, 23, 50);
+            art.fillStyle(0xe8b661).fillRect(x - 7, 151, 14, 7);
+        }
+
+        art.fillStyle(0xf8e4bd).fillRoundedRect(520, 124, 735, 508, 16);
+        art.lineStyle(4, ink).strokeRoundedRect(520, 124, 735, 508, 16);
+        art.lineStyle(2, 0xcaa67e, 0.7).lineBetween(555, 287, 1219, 287).lineBetween(555, 443, 1219, 443);
+        art.fillStyle(0xac7559).fillRect(152, 372, 350, 382);
+        art.fillStyle(0xe5ae80).fillRoundedRect(142, 356, 367, 374, 12);
+        art.lineStyle(4, ink).strokeRoundedRect(142, 356, 367, 374, 12);
+        art.lineStyle(2, 0xf4cc9c).lineBetween(151, 365, 494, 365);
+        art.fillStyle(0x3a6b66).fillRect(0, 769, GAME_WIDTH, 191);
+        art.fillStyle(0xdca477).fillRect(0, 749, GAME_WIDTH, 24);
+        art.lineStyle(4, ink).lineBetween(0, 750, GAME_WIDTH, 750).lineBetween(0, 773, GAME_WIDTH, 773);
+        art.lineStyle(3, 0x244c4d, 0.65);
+        for (let x = 0; x < GAME_WIDTH; x += 112) art.lineBetween(x, 779, x, GAME_HEIGHT);
+    }
+
     drawShopkeeper ()
     {
         const x = GAME_WIDTH - 110;
+        const keeper = comicShopkeeper(this);
+        if (keeper) keeper.setPosition(x, 851);
+    }
 
-        this.add.rectangle(x, 810, 46, 66, 0x37474f).setStrokeStyle(3, 0x263238);
-        this.add.rectangle(x, 822, 34, 40, 0xffd54f);
-        this.add.circle(x, 758, 26, 0xffcc80);
-        this.add.rectangle(x, 738, 50, 16, 0x263238);
-        this.add.circle(x - 9, 752, 3, 0x263238);
-        this.add.circle(x + 9, 752, 3, 0x263238);
-
-        //  A red takeaway-counter headband
-        this.add.rectangle(x, 726, 54, 12, 0xd32f2f);
+    drawIngredient (g: Phaser.GameObjects.Graphics, id: string, colour: number, x: number, y: number, size: number)
+    {
+        // Draw recognisable portions rather than coloured counters. Same configured food colours.
+        if (id === 'plain' || id === 'rice')
+        {
+            g.fillStyle(0xfff1d1).fillEllipse(x, y + size * 0.10, size * 1.7, size * 0.9);
+            g.lineStyle(2, 0x8d6e63).strokeEllipse(x, y + size * 0.10, size * 1.7, size * 0.9);
+            g.fillStyle(0xd1b098);
+            for (let i = 0; i < 12; i++)
+            {
+                const xx = x + (i % 5 - 2) * size * 0.27;
+                const yy = y + (Math.floor(i / 5) - 1) * size * 0.17;
+                g.fillEllipse(xx, yy, size * 0.15, size * 0.08);
+            }
+            return;
+        }
+        if (['soy', 'curry', 'sweetchilli'].includes(id))
+        {
+            g.fillStyle(0xe4b67f).fillEllipse(x, y + size * 0.06, size * 1.7, size * 1.15);
+            g.lineStyle(2, 0x252032).strokeEllipse(x, y + size * 0.06, size * 1.7, size * 1.15);
+            g.fillStyle(colour).fillEllipse(x, y - size * 0.03, size * 1.35, size * 0.65);
+            g.fillStyle(0xffffff, 0.55).fillEllipse(x - size * 0.23, y - size * 0.16, size * 0.40, size * 0.09);
+            return;
+        }
+        const chunk = size * 0.66;
+        for (const [ dx, dy ] of [[-0.45, 0.01], [0, -0.23], [0.45, 0.05], [-0.17, 0.26], [0.29, 0.31]])
+        {
+            const xx = x + dx * size - chunk / 2;
+            const yy = y + dy * size - chunk / 3;
+            g.fillStyle(colour).fillRoundedRect(xx, yy, chunk, chunk * 0.66, 4);
+            g.lineStyle(2, 0x65473d).strokeRoundedRect(xx, yy, chunk, chunk * 0.66, 4);
+            g.fillStyle(0xffe1af, 0.58).fillRoundedRect(xx + 3, yy + 3, chunk * 0.44, chunk * 0.15, 2);
+        }
+        if (id === 'beef') g.fillStyle(0x628550).fillRect(x + size * 0.12, y - size * 0.32, size * 0.19, size * 0.37);
+        if (id === 'sweetsour') g.fillStyle(0xeda534).fillCircle(x - size * 0.43, y - size * 0.25, size * 0.13);
     }
 
     createHud ()
@@ -228,8 +291,8 @@ export class Chinese extends Scene
             //  A scatter of little rice grains across the surface for texture
             for (let i = 0; i < 16; i++)
             {
-                const cx = TRAY_X + (Math.random() - 0.5) * halfSurf * 1.7;
-                const cy = surfaceY + (Math.random() - 0.5) * 16;
+                const cx = TRAY_X + ((i * 0.618 % 1) - 0.5) * halfSurf * 1.65;
+                const cy = surfaceY + 3 + (i * 7) % 16;
                 g.fillStyle(riceDark, 1);
                 g.fillEllipse(cx, cy, 6, 3);
             }
@@ -249,11 +312,11 @@ export class Chinese extends Scene
 
         g.fillStyle(0xffffff, 0.16);
         g.fillPoints(pts, true);
-        g.lineStyle(6, 0xb71c1c, 1);
+        g.lineStyle(6, 0x252032, 1);
         g.strokePoints(pts, true, true);
 
         //  A little wire carry-handle across the open top
-        g.lineStyle(5, 0xb71c1c, 1);
+        g.lineStyle(5, 0x633934, 1);
         g.strokeEllipse(TRAY_X, TRAY_TOP, TRAY_HALF_TOP * 2, 26);
         g.beginPath();
         g.arc(TRAY_X, TRAY_TOP - 6, TRAY_HALF_TOP * 0.7, Math.PI, Math.PI * 2, false);
@@ -269,12 +332,7 @@ export class Chinese extends Scene
 
         const g = this.trayGfx;
         const colour = parseColour(this.main.colour, 0xe64a19);
-        const dark = Phaser.Display.Color.IntegerToColor(colour).darken(25).color;
-
-        g.fillStyle(colour, 1);
-        g.fillEllipse(TRAY_X, surfaceY - 16, Math.min(halfSurf * 1.3, 150), 54);
-        g.lineStyle(4, dark, 1);
-        g.strokeEllipse(TRAY_X, surfaceY - 16, Math.min(halfSurf * 1.3, 150), 54);
+        this.drawIngredient(g, this.main.id, colour, TRAY_X, surfaceY - 15, Math.min(halfSurf * 0.70, 65));
     }
 
     drawSauce (surfaceY: number, halfSurf: number)
@@ -326,7 +384,8 @@ export class Chinese extends Scene
         }).setOrigin(0.5);
 
         //  A tappable scoop of rice that adds a portion
-        this.add.circle(700, 215, 44, 0xfdf6e3).setStrokeStyle(4, 0xc68e17);
+        this.add.circle(700, 215, 44, 0x76a59b).setStrokeStyle(4, 0x252032);
+        this.drawIngredient(this.add.graphics(), 'rice', 0xfdf6e3, 700, 214, 40);
         this.add.text(700, 262, `+${this.config.ricePrice}`, {
             fontFamily: 'Arial Black', fontSize: 18, color: '#5d4037'
         }).setOrigin(0.5);
@@ -365,7 +424,8 @@ export class Chinese extends Scene
             const ring = this.add.circle(x, y, 46).setStrokeStyle(6, 0x43a047).setVisible(false);
             this.rings.set(`${group}:${option.id}`, ring);
 
-            this.add.circle(x, y, 38, parseColour(option.colour, 0xffffff)).setStrokeStyle(4, 0x8d6e63);
+            this.add.circle(x, y, 38, 0x76a59b).setStrokeStyle(4, 0x252032);
+            this.drawIngredient(this.add.graphics(), option.id, parseColour(option.colour, 0xffffff), x, y, 37);
 
             if (option.price > 0)
             {

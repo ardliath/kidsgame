@@ -1,7 +1,9 @@
+import { drawComicCookingFood } from '../comicCookingFood';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
+import { applianceShell, cookingBackdrop } from '../seasideIndoorArt';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
-import { CookStep, drawFoodIcon, foodColour, RecipeConfig, RecipeDef, recipeSteps } from '../recipes';
+import { CookStep, foodColour, RecipeConfig, RecipeDef, recipeSteps } from '../recipes';
 import { loadCompletedRecipes, loadPantry, Pantry, saveCompletedRecipe, savePantry } from '../storage';
 import { Interior } from './Interior';
 
@@ -79,17 +81,7 @@ export class Cooking extends Scene
 
         this.pantry = loadPantry();
 
-        //  A warm little kitchen backdrop
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xfff8e1);
-
-        for (let x = 0; x < GAME_WIDTH; x += 60)
-        {
-            const shade = ((x / 60) % 2 === 0) ? 0xeceff1 : 0xb0bec5;
-            this.add.rectangle(x + 30, 850, 60, 220, shade);
-        }
-
-        this.add.rectangle(CX, COUNTER_Y + 60, GAME_WIDTH, 130, 0xa1887f).setStrokeStyle(6, 0x795548);
-        this.add.rectangle(CX, COUNTER_Y, GAME_WIDTH, 18, 0xd7ccc8);
+        cookingBackdrop(this, GAME_WIDTH, GAME_HEIGHT, COUNTER_Y);
 
         this.surfaceLayer = this.add.container(0, 0);
         this.stepLayer = this.add.container(0, 0);
@@ -132,7 +124,7 @@ export class Cooking extends Scene
 
     foodIcon (icon: string, colour: string, x: number, y: number, scale = 1): Phaser.GameObjects.Container
     {
-        const container = this.add.container(x, y, drawFoodIcon(this, icon, colour));
+        const container = this.add.container(x, y, drawComicCookingFood(this, icon, colour));
         container.setScale(scale);
         this.stepLayer.add(container);
 
@@ -166,20 +158,20 @@ export class Cooking extends Scene
             const left = remainingToUnlock(recipe);
             const locked = left > 0;
 
-            this.stepLayer.add(this.add.rectangle(x, y, 250, 300, 0x455a64).setStrokeStyle(6, 0x263238).setAlpha(locked ? 0.5 : 1));
+            this.stepLayer.add(this.add.rectangle(x, y, 250, 300, 0xffe6bb).setStrokeStyle(5, 0x544541).setAlpha(locked ? 0.5 : 1));
 
             const icon = this.foodIcon(recipe.result.icon, recipe.result.colour, x, y - 60, 2);
             icon.setAlpha(locked ? 0.4 : 1);
 
             this.stepLayer.add(this.add.text(x, y + 90, recipe.name, {
-                fontFamily: 'Arial Black', fontSize: 26, color: '#ffffff'
+                fontFamily: 'Arial Black', fontSize: 26, color: '#36353c'
             }).setOrigin(0.5).setAlpha(locked ? 0.5 : 1));
 
             if (locked)
             {
                 this.stepLayer.add(this.add.text(x, y - 60, '🔒', { fontSize: 48 }).setOrigin(0.5));
                 this.stepLayer.add(this.add.text(x, y + 130, `Cook ${left} more first`, {
-                    fontFamily: 'Arial Black', fontSize: 18, color: '#ffe082'
+                    fontFamily: 'Arial Black', fontSize: 18, color: '#725044'
                 }).setOrigin(0.5));
             }
             else
@@ -286,9 +278,10 @@ export class Cooking extends Scene
         const y = this.panY;
 
         this.surfaceLayer.add(this.add.rectangle(x, COUNTER_Y - 12, 320, 14, 0x455a64));
-        this.surfaceLayer.add(this.add.ellipse(x, y + 26, 240, 26, 0x263238));
+        this.surfaceLayer.add(this.add.ellipse(x + 9, y + 32, 258, 29, 0x6a4b43, .28));
+        this.surfaceLayer.add(this.add.ellipse(x, y + 24, 240, 34, 0x375557).setStrokeStyle(4, 0x40313b));
         this.surfaceLayer.add(this.add.rectangle(x + 175, y - 10, 110, 16, 0x455a64));
-        this.surfaceLayer.add(this.add.ellipse(x, y, 230, 60, 0x37474f).setStrokeStyle(5, 0x263238));
+        this.surfaceLayer.add(this.add.ellipse(x, y, 230, 60, 0x546a67).setStrokeStyle(5, 0x40313b));
 
         //  Contents start invisible: an empty pan
         this.panContents = this.add.ellipse(x, y - 6, 190, 36, WATER_COLOUR).setAlpha(0);
@@ -304,12 +297,12 @@ export class Cooking extends Scene
         //  What we're after, shown at the top
         const tracker = this.add.container(CX, 190);
         tracker.add(this.add.circle(0, 0, 46, 0xffffff, 0.6).setStrokeStyle(4, 0xbcaaa4));
-        tracker.add(this.add.container(0, 0, drawFoodIcon(this, def?.icon ?? '', def?.colour ?? '#ffca28')));
+        tracker.add(this.add.container(0, 0, drawComicCookingFood(this, def?.icon ?? '', def?.colour ?? '#ffca28')));
         this.stepLayer.add(tracker);
 
         //  The fridge, door open, shelves stocked
-        this.stepLayer.add(this.add.rectangle(330, 470, 340, 470, 0xeceff1).setStrokeStyle(6, 0x90a4ae));
-        this.stepLayer.add(this.add.rectangle(132, 470, 56, 470, 0xcfd8dc).setStrokeStyle(5, 0x90a4ae));
+        this.stepLayer.add(applianceShell(this, 330, 470, 340, 470, 0xa6bfa9, 'comic-cook-fridge'));
+        this.stepLayer.add(applianceShell(this, 132, 470, 56, 470, 0xd4b796, 'comic-cook-fridge-door'));
 
         const shelfYs = [ 350, 470, 590 ];
 
@@ -331,7 +324,7 @@ export class Cooking extends Scene
             const x = 240 + (i % 2) * 180;
             const y = shelfYs[Math.floor(i / 2)];
 
-            const item = this.add.container(x, y, drawFoodIcon(this, idef?.icon ?? '', idef?.colour ?? '#ffca28'));
+            const item = this.add.container(x, y, drawComicCookingFood(this, idef?.icon ?? '', idef?.colour ?? '#ffca28'));
             item.setScale(1.4);
             this.stepLayer.add(item);
 
@@ -438,7 +431,7 @@ export class Cooking extends Scene
             const cartonX = spoutX - spout.x;
             const cartonY = spoutY - spout.y;
 
-            this.carton = this.add.container(cartonX, cartonY, drawFoodIcon(this, def?.icon ?? 'carton', def?.colour ?? '#9ccc65'));
+            this.carton = this.add.container(cartonX, cartonY, drawComicCookingFood(this, def?.icon ?? 'carton', def?.colour ?? '#9ccc65'));
             this.carton.setScale(scale);
             this.stepLayer.add(this.carton);
 
@@ -468,7 +461,7 @@ export class Cooking extends Scene
             const jugX = spoutX - spout.x;
             const jugY = spoutY - spout.y;
 
-            this.carton = this.add.container(jugX, jugY, drawFoodIcon(this, def?.icon ?? 'jug', def?.colour ?? '#4fc3f7'));
+            this.carton = this.add.container(jugX, jugY, drawComicCookingFood(this, def?.icon ?? 'jug', def?.colour ?? '#4fc3f7'));
             this.carton.setScale(scale);
             this.stepLayer.add(this.carton);
 
@@ -486,7 +479,7 @@ export class Cooking extends Scene
 
         const def = this.config.ingredients[step.ingredient ?? ''];
 
-        const icon = this.add.container(this.panX, this.panY - 200, drawFoodIcon(this, def?.icon ?? '', def?.colour ?? '#ffca28'));
+        const icon = this.add.container(this.panX, this.panY - 200, drawComicCookingFood(this, def?.icon ?? '', def?.colour ?? '#ffca28'));
         icon.setScale(1.8);
         this.stepLayer.add(icon);
 

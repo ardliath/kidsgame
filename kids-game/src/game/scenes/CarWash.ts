@@ -1,3 +1,4 @@
+import { drawComicSponge, drawComicWash } from '../comicWash';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapesSide, GROUND_Y } from '../carShapesSide';
@@ -51,18 +52,19 @@ export class CarWash extends Scene
         this.bubbleCooldown = 0;
         this.speckles = [];
 
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xb3e5fc);
-        this.add.rectangle(CX, FLOOR_Y + 70, GAME_WIDTH, 140, 0x90a4ae);
-        this.add.rectangle(CX, FLOOR_Y, GAME_WIDTH, 6, 0x607d8b);
-
-        this.add.text(CX, 90, '🧽 Car Wash', {
-            fontFamily: 'Arial Black', fontSize: 48, color: '#ffffff', stroke: '#01579b', strokeThickness: 8
+        drawComicWash(this, GAME_WIDTH, GAME_HEIGHT, FLOOR_Y);
+        this.add.text(CX, 77, 'CAR WASH', {
+            fontFamily: 'Arial Black', fontSize: 32, color: '#fff2cc',
+            stroke: '#39323d', strokeThickness: 4
+        }).setOrigin(0.5);
+        this.add.text(CX, 336, 'Drag the sponge over the car', {
+            fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 23, color: '#374941'
         }).setOrigin(0.5);
 
-        //  Standard quit button
-        this.add.circle(GAME_WIDTH - 60, 60, 30, 0xef5350).setStrokeStyle(4, 0x8e0000);
-        this.add.text(GAME_WIDTH - 60, 60, 'X', {
-            fontFamily: 'Arial Black', fontSize: 28, color: '#ffffff'
+        // Same quit target; use the workshop's ink and cream palette.
+        this.add.circle(GAME_WIDTH - 60, 60, 30, 0xffe9bd).setStrokeStyle(4, 0x39323d);
+        this.add.text(GAME_WIDTH - 60, 60, '×', {
+            fontFamily: 'Arial Black', fontSize: 36, color: '#39323d'
         }).setOrigin(0.5);
         this.add.zone(GAME_WIDTH - 60, 60, 90, 90).setInteractive().on('pointerdown', () => this.close());
 
@@ -90,7 +92,7 @@ export class CarWash extends Scene
         }).setOrigin(0.5).setVisible(this.requiredSeconds <= 0);
 
         //  The sponge: drag it around over the car to scrub the dirt away
-        const spongeBody = this.add.circle(0, 0, 34, 0xfff176).setStrokeStyle(4, 0xf9a825);
+        const spongeBody = drawComicSponge(this);
         this.sponge = this.add.container(CX, FLOOR_Y - 140, [ spongeBody ]);
 
         const zone = this.add.zone(CX, FLOOR_Y - 130, 560, 420);

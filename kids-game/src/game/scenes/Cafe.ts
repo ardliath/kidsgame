@@ -1,6 +1,8 @@
+import { comicShopkeeper } from '../comicShopPeople';
+import { drawComicFoodCounter, drawCounterChoice } from '../comicFoodCounter';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_WIDTH } from '../layout';
 import { parseColour } from '../mapBuilder';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
 
@@ -96,17 +98,7 @@ export class Cafe extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        //  A cosy café backdrop: warm walls, a wood counter along the bottom
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xf3e5d8);
-
-        for (let x = 0; x < GAME_WIDTH; x += 90)
-        {
-            this.add.rectangle(x + 45, 150, 90, 300, (x / 90) % 2 === 0 ? 0xe7d3bf : 0xf3e5d8);
-        }
-
-        const shopDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
-        this.add.rectangle(CX, 860, GAME_WIDTH, 200, 0x6d4c41);
-        this.add.rectangle(CX, 762, GAME_WIDTH, 16, shopDark);
+        drawComicFoodCounter(this, true);
 
         this.instructionText('Make a coffee!');
 
@@ -168,6 +160,12 @@ export class Cafe extends Scene
     drawShopkeeper ()
     {
         const x = GAME_WIDTH - 110;
+
+        const attendant=comicShopkeeper(this);
+        if(attendant) {
+            attendant.setPosition(x,853).setScale(.56);
+            return;
+        }
 
         this.add.rectangle(x, 810, 46, 66, 0x6d4c41).setStrokeStyle(3, 0x263238);
         this.add.rectangle(x, 822, 34, 40, 0xffffff);
@@ -262,15 +260,17 @@ export class Cafe extends Scene
             new Phaser.Math.Vector2(CUP_X - CUP_HALF_BOT, CUP_BOTTOM)
         ];
 
-        g.fillStyle(0xffffff, 0.12);
+        g.fillStyle(0xffedce, 0.2);
         g.fillPoints(pts, true);
-        g.lineStyle(6, 0x4e342e, 1);
+        g.lineStyle(6, 0x252032, 1);
         g.strokePoints(pts, true, true);
 
         //  Rim ellipse and a little handle
-        g.lineStyle(6, 0x4e342e, 1);
+        g.lineStyle(6, 0x252032, 1);
         g.strokeEllipse(CUP_X, CUP_TOP, CUP_HALF_TOP * 2, 26);
-        g.lineStyle(14, 0x4e342e, 1);
+        g.lineStyle(3, 0xffedce, 0.82);
+        g.lineBetween(CUP_X - CUP_HALF_TOP + 14, CUP_TOP + 23, CUP_X - CUP_HALF_BOT + 12, CUP_BOTTOM - 19);
+        g.lineStyle(14, 0x252032, 1);
         g.beginPath();
         g.arc(CUP_X + CUP_HALF_BOT + 6, (CUP_TOP + CUP_BOTTOM) / 2 + 10, 46, Phaser.Math.DegToRad(-70), Phaser.Math.DegToRad(70), false);
         g.strokePath();
@@ -339,8 +339,7 @@ export class Cafe extends Scene
         }).setOrigin(0.5);
 
         //  A tappable espresso cup that adds a shot
-        this.add.circle(700, 215, 44, 0x4e342e).setStrokeStyle(4, 0x3e2723);
-        this.add.circle(700, 215, 26, 0x6d4c41);
+        drawCounterChoice(this,700,215,'espresso','shot',0x614135);
         this.add.text(700, 262, `+${this.config.shotPrice}`, {
             fontFamily: 'Arial Black', fontSize: 18, color: '#5d4037'
         }).setOrigin(0.5).setName('shot-price');
@@ -379,7 +378,7 @@ export class Cafe extends Scene
             const ring = this.add.circle(x, y, 46).setStrokeStyle(6, 0x43a047).setVisible(false);
             this.rings.set(`${group}:${option.id}`, ring);
 
-            this.add.circle(x, y, 38, parseColour(option.colour, 0xffffff)).setStrokeStyle(4, 0x8d6e63);
+            drawCounterChoice(this,x,y,group,option.id,parseColour(option.colour,0xffffff));
 
             if (option.price > 0)
             {

@@ -1,6 +1,8 @@
+import { comicShopkeeper } from '../comicShopPeople';
+import { drawComicFoodCounter, drawCounterChoice } from '../comicFoodCounter';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_WIDTH } from '../layout';
 import { parseColour } from '../mapBuilder';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
 
@@ -86,17 +88,7 @@ export class Chippy extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        //  A breezy seaside chippy: blue-and-white striped walls, a dark counter
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0xe3f2fd);
-
-        for (let x = 0; x < GAME_WIDTH; x += 90)
-        {
-            this.add.rectangle(x + 45, 150, 90, 300, (x / 90) % 2 === 0 ? 0xbbdefb : 0xe3f2fd);
-        }
-
-        const shopDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
-        this.add.rectangle(CX, 860, GAME_WIDTH, 200, 0x37474f);
-        this.add.rectangle(CX, 762, GAME_WIDTH, 16, shopDark);
+        drawComicFoodCounter(this, false);
 
         this.instructionText('Order some fish & chips!');
 
@@ -157,6 +149,12 @@ export class Chippy extends Scene
     drawShopkeeper ()
     {
         const x = GAME_WIDTH - 110;
+
+        const attendant=comicShopkeeper(this);
+        if(attendant) {
+            attendant.setPosition(x,853).setScale(.56);
+            return;
+        }
 
         this.add.rectangle(x, 810, 46, 66, 0x37474f).setStrokeStyle(3, 0x263238);
         this.add.rectangle(x, 822, 34, 40, 0xffffff);
@@ -240,14 +238,16 @@ export class Chippy extends Scene
             new Phaser.Math.Vector2(TRAY_X - TRAY_HALF_BOT, TRAY_BOTTOM)
         ];
 
-        g.fillStyle(0xffffff, 0.16);
+        g.fillStyle(0xffedce, 0.22);
         g.fillPoints(pts, true);
-        g.lineStyle(6, 0x37474f, 1);
+        g.lineStyle(6, 0x252032, 1);
         g.strokePoints(pts, true, true);
 
         //  Rim ellipse at the open top
-        g.lineStyle(6, 0x37474f, 1);
+        g.lineStyle(6, 0x252032, 1);
         g.strokeEllipse(TRAY_X, TRAY_TOP, TRAY_HALF_TOP * 2, 26);
+        g.lineStyle(3, 0xffedce, 0.85);
+        g.lineBetween(TRAY_X - TRAY_HALF_TOP + 17, TRAY_TOP + 23, TRAY_X - TRAY_HALF_BOT + 13, TRAY_BOTTOM - 17);
     }
 
     drawFishOnTop (surfaceY: number, halfSurf: number)
@@ -314,7 +314,7 @@ export class Chippy extends Scene
         }).setOrigin(0.5);
 
         //  A tappable pile of chips that adds a portion
-        this.add.circle(700, 215, 44, 0xf4b942).setStrokeStyle(4, 0xc68e17);
+        drawCounterChoice(this,700,215,'chips','chips',0xf4b942);
         this.add.text(700, 262, `+${this.config.chipsPrice}`, {
             fontFamily: 'Arial Black', fontSize: 18, color: '#5d4037'
         }).setOrigin(0.5);
@@ -353,7 +353,7 @@ export class Chippy extends Scene
             const ring = this.add.circle(x, y, 46).setStrokeStyle(6, 0x43a047).setVisible(false);
             this.rings.set(`${group}:${option.id}`, ring);
 
-            this.add.circle(x, y, 38, parseColour(option.colour, 0xffffff)).setStrokeStyle(4, 0x8d6e63);
+            drawCounterChoice(this,x,y,group,option.id,parseColour(option.colour,0xffffff));
 
             if (option.price > 0)
             {
