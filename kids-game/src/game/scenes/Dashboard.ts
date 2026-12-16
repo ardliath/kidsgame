@@ -6,6 +6,8 @@ import { Driving } from './Driving';
 
 //  Wheel far left and pedal far right for thumbs, gear stick in the middle
 const DASH_MID = DASH_TOP + DASH_HEIGHT / 2;
+const COMIC_INK = 0x252032;
+const COMIC_CREAM = 0xffedce;
 
 //  The wheel is big enough to poke up above the dashboard, like a real cockpit
 const WHEEL_X = 200;
@@ -71,10 +73,23 @@ export class Dashboard extends Scene
         this.panelRect = this.add.rectangle(GAME_WIDTH / 2, DASH_MID, GAME_WIDTH, DASH_HEIGHT, 0x263238);
         this.trimRect = this.add.rectangle(GAME_WIDTH / 2, DASH_TOP + 5, GAME_WIDTH, 10, 0x102027);
 
+        //  Enamel piping runs along the painted dash, behind the existing controls.
+        const piping = this.add.graphics();
+        piping.lineStyle(3, COMIC_INK);
+        piping.lineBetween(0, DASH_TOP + 11, GAME_WIDTH, DASH_TOP + 11);
+        piping.lineStyle(2, COMIC_CREAM, 0.84);
+        piping.lineBetween(0, DASH_TOP + 15, GAME_WIDTH, DASH_TOP + 15);
+        piping.lineStyle(2, COMIC_INK, 0.62);
+        piping.lineBetween(0, DASH_TOP + DASH_HEIGHT - 12, GAME_WIDTH, DASH_TOP + DASH_HEIGHT - 12);
+
         //  Dark instrument cluster plate behind the gauges and gear stick
         const cluster = this.add.graphics();
-        cluster.fillStyle(0x102027, 0.35);
+        cluster.fillStyle(COMIC_INK, 0.3);
         cluster.fillRoundedRect(375, DASH_TOP + 15, 615, DASH_HEIGHT - 30, 24);
+        cluster.lineStyle(3, COMIC_INK);
+        cluster.strokeRoundedRect(375, DASH_TOP + 15, 615, DASH_HEIGHT - 30, 24);
+        cluster.lineStyle(1, COMIC_CREAM, 0.4);
+        cluster.strokeRoundedRect(380, DASH_TOP + 20, 605, DASH_HEIGHT - 40, 19);
 
         this.createSpeedo();
         this.createDials();
@@ -127,7 +142,7 @@ export class Dashboard extends Scene
         const hub = this.add.circle(0, 0, 44, 0x455a64).setStrokeStyle(4, 0x102027);
 
         //  The horn button takes the car colour
-        this.hubDot = this.add.circle(0, 0, 20, 0x546e7a);
+        this.hubDot = this.add.circle(0, 0, 20, 0x546e7a).setStrokeStyle(2, COMIC_CREAM);
 
         //  Marker so you can see the wheel turning
         const marker = this.add.circle(0, -(WHEEL_RADIUS - 19), 10, 0xffeb3b);
