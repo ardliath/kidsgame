@@ -9,6 +9,8 @@ import { drawComicPetrol } from './comicPetrol';
 import { comicTree } from './comicScenery';
 import { loadBuiltHouses, loadDemolished, loadExtraExits, loadExtraRoads, loadExtraSites, loadFleet, loadGeneratedMaps, loadPendingSpecialBuilding, loadPlayerName, loadUnlockedTowns, loadVisitedHouses, saveBuiltHouses, saveDemolished, saveExtraRoads, saveExtraSite, saveExtraSites, savePendingSpecialBuilding } from './storage';
 
+import { savedRoadIsPaved, tunnelsEnabled } from './features';
+
 export const TILE = 200;
 export const CAR_RADIUS = 34;
 export const EDGE_ENTRY_INSET = 44;
@@ -748,7 +750,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
     for (const tile of keptExtraRoads)
     {
-        if (tile.crossing)
+        if (tile.crossing && (tunnelsEnabled || tile.crossing !== 'ew-over'))
         {
             crossingByTile.set(`${tile.col},${tile.row}`, tile.crossing);
         }
@@ -756,12 +758,12 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         //  A tunnel is dug regardless of what terrain was there, so (unlike
         //  ordinary road) it doesn't need the static tile to still be plain
         //  grass to count
-        if (tile.tunnel)
+        if (tile.tunnel && tunnelsEnabled)
         {
             tunnelTiles.add(`${tile.col},${tile.row}`);
             extraRoads.add(`${tile.col},${tile.row}`);
         }
-        else if (map.tiles[tile.row]?.[tile.col] === '.')
+        else if (savedRoadIsPaved(map.tiles[tile.row]?.[tile.col], tile.tunnel))
         {
             extraRoads.add(`${tile.col},${tile.row}`);
         }
@@ -1546,7 +1548,7 @@ function findEdgePassages (map: MapData, maps: Record<string, MapData>, exits: P
         }
 
         const paved = m.id === map.id ? localRoads.has(`${col},${row}`)
-            : !object && roads[m.id]?.some(t => t.col === col && t.row === row && (t.tunnel || tile === '.'));
+            : !object && roads[m.id]?.some(t => t.col === col && t.row === row && savedRoadIsPaved(tile, t.tunnel));
         if (paved) return true;
         if (!object && sites[m.id]?.some(t => t.col === col && t.row === row && built[t.id])) return false;
         if (tile === 'H' || m.legend?.[tile]?.type === 'house')

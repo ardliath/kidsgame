@@ -156,3 +156,11 @@ Created by [Phaser Studio](mailto:support@phaser.io). Powered by coffee, anime, 
 The Phaser logo and characters are &copy; 2011 - 2025 Phaser Studio Inc.
 
 All rights reserved.
+
+### Tunnel feature flag
+
+Tunnels are off by default. To preview the old tunnel behaviour, add
+`?tunnels=1` to the game URL (or `&tunnels=1` if it already has a query).
+Remove it and reload to return to normal. Existing saved tunnel data isn't
+deleted: with tunnels off, dug grass tiles show as surface road, while other
+dug tiles show the original terrain. Road, bridge and demolition tools remain.

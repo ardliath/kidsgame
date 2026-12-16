@@ -1,12 +1,15 @@
 import { Scene } from 'phaser';
 import { DEFAULT_MAP, Edge, MapData, MapObject, scanGridHouses } from './mapBuilder';
 import { loadExtraRoads } from './storage';
+import { savedRoadIsPaved } from './features';
 
 //  Tiles the player has paved onto this map since it was authored — same
 //  "col,row" key shape as mapBuilder's own extraRoads set, consulted fresh
 //  each draw rather than ever mutating the static tile grid
-const extraRoadTiles = (mapId: string): Set<string> =>
-    new Set((loadExtraRoads()[mapId] ?? []).map(t => `${t.col},${t.row}`));
+const extraRoadTiles = (map: MapData): Set<string> =>
+    new Set((loadExtraRoads()[map.id] ?? [])
+        .filter(t => savedRoadIsPaved(map.tiles[t.row]?.[t.col], t.tunnel))
+        .map(t => `${t.col},${t.row}`));
 
 //  Shared by MiniMap.ts and DeliveryBoard.ts — both show the same little
 //  town-grid view of the world, just with different things tappable on top
@@ -96,7 +99,7 @@ export function drawTownGrid (scene: Scene, map: MapData, cell: { x: number; y: 
     const cols = map.tiles[0].length;
     const rows = map.tiles.length;
     const markers: TownMarker[] = [];
-    const extraRoads = extraRoadTiles(map.id);
+    const extraRoads = extraRoadTiles(map);
 
     //  Terrain
     for (let r = 0; r < rows; r++)
@@ -188,7 +191,7 @@ export function drawConnectors (scene: Scene, maps: Record<string, MapData>, cel
         const cols = map.tiles[0].length;
         const rows = map.tiles.length;
         const cell = cellOf(id);
-        const extraRoads = extraRoadTiles(id);
+        const extraRoads = extraRoadTiles(map);
         const isRoad = (c: number, r: number) => extraRoads.has(`${c},${r}`) || map.tiles[r][c] === 'R';
 
         if (map.exits?.east)

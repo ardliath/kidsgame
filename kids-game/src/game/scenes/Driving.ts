@@ -9,6 +9,7 @@ import { bearingTo, edgeAngle, findNextHop } from '../navigation';
 import { initSfx, playBrake, playCrunch, playSplash } from '../sfx';
 import { loadCarStyle, loadCoins, loadCurrentMap, loadDelivery, loadDemolished, loadDirt, loadExtraRoads, loadFleet, loadFuel, loadNavTarget, NavTarget, pantryExists, saveCoins, saveCurrentMap, saveDelivery, saveDemolished, saveDirt, saveExtraExit, saveExtraRoad, saveExtraRoads, saveFleet, saveFuel, saveGeneratedMap, saveNavTarget, savePantry, saveUnlockedTown, SaveData } from '../storage';
 import { Dashboard } from './Dashboard';
+import { tunnelsEnabled } from '../features';
 
 //  Speed at which steering reaches full grip, and the fastest the car can
 //  turn once gripped. Turn radius at full lock bottoms out at
@@ -540,9 +541,14 @@ export class Driving extends Scene
         this.roadModeLayer.setScrollFactor(0).setDepth(210);
 
         this.roadToolRoad = this.makeToolButton(GAME_WIDTH / 2 - 160, 210, 'ROAD', () => this.setBuildTool('road'));
-        this.roadToolTunnel = this.makeToolButton(GAME_WIDTH / 2, 210, 'TUNNEL', () => this.setBuildTool('tunnel'));
         this.roadToolDemolish = this.makeToolButton(GAME_WIDTH / 2 + 160, 210, 'DEMOLISH', () => this.setBuildTool('demolish'));
-        this.roadModeLayer.add([ this.roadToolRoad, this.roadToolTunnel, this.roadToolDemolish ]);
+        this.roadModeLayer.add([ this.roadToolRoad, this.roadToolDemolish ]);
+
+        if (tunnelsEnabled)
+        {
+            this.roadToolTunnel = this.makeToolButton(GAME_WIDTH / 2, 210, 'TUNNEL', () => this.setBuildTool('tunnel'));
+            this.roadModeLayer.add(this.roadToolTunnel);
+        }
 
         this.refreshBuildUi();
     }
@@ -574,7 +580,7 @@ export class Driving extends Scene
 
     setBuildTool (tool: 'road' | 'tunnel' | 'demolish')
     {
-        this.buildTool = tool;
+        this.buildTool = tool === 'tunnel' && !tunnelsEnabled ? 'road' : tool;
         this.refreshBuildUi();
     }
 
@@ -862,7 +868,7 @@ export class Driving extends Scene
         const rows = this.map.tiles.length;
         const cols = this.map.tiles[0].length;
 
-        if (row < 0 || row >= rows || col < 0 || col >= cols)
+        if (!tunnelsEnabled || row < 0 || row >= rows || col < 0 || col >= cols)
         {
             return false;
         }
@@ -878,6 +884,8 @@ export class Driving extends Scene
 
     placeTunnel (col: number, row: number)
     {
+        if (!tunnelsEnabled) return;
+
         const mapId = this.registry.get('mapId') as string;
 
         this.extraRoads.add(`${col},${row}`);
@@ -999,7 +1007,9 @@ export class Driving extends Scene
             list.push(entry);
         }
 
-        const order: (('ns-over' | 'ew-over') | undefined)[] = [ undefined, 'ns-over', 'ew-over' ];
+        const order: (('ns-over' | 'ew-over') | undefined)[] = tunnelsEnabled
+            ? [ undefined, 'ns-over', 'ew-over' ]
+            : [ undefined, 'ns-over' ];
         entry.crossing = order[(order.indexOf(entry.crossing ?? undefined) + 1) % order.length];
 
         all[mapId] = list;
@@ -1247,9 +1257,9 @@ export class Driving extends Scene
             {
                 consider(house.x, house.y, house.width, house.height, { kind: 'refuel', house });
             }
-            else if (house.sells && house.sells.length > 0)
+            else if (house.shopType === 'chinese' || (house.sells?.length ?? 0) > 0)
             {
-                //  Signed buildings with stock are shops
+                //  The takeaway uses its own menu rather than a stock list
                 consider(house.x, house.y, house.width, house.height, { kind: 'shop', house });
             }
         }
