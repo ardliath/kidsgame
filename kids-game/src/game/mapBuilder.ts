@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapes } from './carShapes';
 import { drawComicShopfront } from './comicShopfront';
+import { comicTree } from './comicScenery';
 import { loadBuiltHouses, loadDemolished, loadExtraExits, loadExtraRoads, loadExtraSites, loadGeneratedMaps, loadPendingSpecialBuilding, loadPlayerName, loadUnlockedTowns, loadVisitedHouses, saveBuiltHouses, saveDemolished, saveExtraRoads, saveExtraSite, saveExtraSites, savePendingSpecialBuilding } from './storage';
 
 export const TILE = 200;
@@ -1029,8 +1030,12 @@ export function buildMap (scene: Scene, map: MapData): BuiltMap
 
                 if (original === 'T')
                 {
-                    scene.add.circle(cx, cy, 34, 0x2e7d32);
-                    scene.add.circle(cx, cy, 20, 0x43a047);
+                    // The tunnel surface is decorative; the road underneath stays passable.
+                    if (!comicTree(scene, cx, cy, (c + r * 2) % 3))
+                    {
+                        scene.add.circle(cx, cy, 34, 0x2e7d32);
+                        scene.add.circle(cx, cy, 20, 0x43a047);
+                    }
                 }
                 else if (original === 'S')
                 {
@@ -1122,7 +1127,14 @@ export function buildMap (scene: Scene, map: MapData): BuiltMap
             else if (t === 'T')
             {
                 const tree = scene.add.circle(cx, cy, 34, 0x2e7d32);
-                scene.add.circle(cx, cy, 20, 0x43a047);
+                if (comicTree(scene, cx, cy, (c + r * 2) % 3))
+                {
+                    tree.setVisible(false);
+                }
+                else
+                {
+                    scene.add.circle(cx, cy, 20, 0x43a047);
+                }
 
                 scene.physics.add.existing(tree, true);
                 (tree.body as Phaser.Physics.Arcade.StaticBody).setCircle(34);
