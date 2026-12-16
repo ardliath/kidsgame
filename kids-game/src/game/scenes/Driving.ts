@@ -1,4 +1,4 @@
-import { drawLandscape, loadLandscaping, saveLandscaping, LANDSCAPE_TOOLS, type LandscapeKind, type Landscaping } from '../landscaping';
+import { drawLandscape, loadLandscaping, saveLandscaping, LANDSCAPE_TOOLS, LANDSCAPE_NEIGHBOURS, joinsNeighbours, type LandscapeArt, type LandscapeKind, type Landscaping } from '../landscaping';
 import { STREET_DEPTH } from '../comicStreet';
 import { COMIC_ASPHALT } from '../comicRoadPalette';
 import * as Phaser from 'phaser';
@@ -95,8 +95,13 @@ interface DrivingData
 const LAND_PANEL = { x: 982, y: 241, w: 280, h: 383 };
 const LAND_LIST = { x: 996, y: 292, w: 240, h: 267, row: 82 };
 const LAND_ITEMS = [...LANDSCAPE_TOOLS, 'erase'] as const;
-const LAND_LABELS = ['Tree','Bush','Flowers','Fence','Tarmac','Erase'];
-const LAND_DETAILS = ['A shady canopy','A low shrub','A splash of colour','Joins nearby fences','A paved surface','Remove your scenery'];
+const LAND_COPY: Record<typeof LAND_ITEMS[number], [string,string]> = {
+    tree:['Tree','A shady canopy'], bush:['Bush','A low shrub'], flowers:['Flowers','A splash of colour'],
+    fence:['Fence','Joins nearby fences'], tarmac:['Tarmac','A paved surface'],
+    gravel:['Gravel path','Joins nearby paths'], bench:['Park bench','A quiet spot to sit'],
+    picnic:['Picnic table','Lunch in the park'], pond:['Duck pond','Watch the ducks swim'],
+    erase:['Erase','Remove your scenery']
+};
 const LAND_MAX_SCROLL = LAND_ITEMS.length * LAND_LIST.row - LAND_LIST.h;
 
 export class Driving extends Scene
@@ -141,7 +146,7 @@ export class Driving extends Scene
     buildTool: 'road' | 'tunnel' | 'demolish' | 'landscaping' = 'road';
     landscapeTool: LandscapeKind | 'erase' = 'tree';
     landscaping: Landscaping = {};
-    landscapeArt = new Map<string, Phaser.GameObjects.Graphics>();
+    landscapeArt = new Map<string, LandscapeArt>();
     landscapeButtons: Phaser.GameObjects.Graphics[] = [];
     private landscapePanel: Phaser.GameObjects.Container | null = null;
     private landscapeList: Phaser.GameObjects.Container | null = null;
@@ -153,7 +158,7 @@ export class Driving extends Scene
     landscapeTab: Phaser.GameObjects.Container | null = null;
     landscapeCursor: Phaser.GameObjects.Rectangle | null = null;
     buildDone: Phaser.GameObjects.Container | null = null;
-    private landscapeGhost: Phaser.GameObjects.Graphics | null = null;
+    private landscapeGhosts = new Map<string, LandscapeArt | null>();
     private landscapeGhostKey: string | null = null;
     private pendingLandscape: { col: number; row: number } | null = null;
     private landscapeApply: Phaser.GameObjects.Container | null = null;
@@ -314,7 +319,7 @@ export class Driving extends Scene
         this.landscaping = loadLandscaping(mapId);
         this.landscapeArt.clear();
         this.landscapeCursor = null;
-        this.landscapeGhost = null;
+        this.landscapeGhosts.clear();
         this.landscapeGhostKey = null;
         this.pendingLandscape = null;
         this.landscapeApply = null;
@@ -671,12 +676,13 @@ export class Driving extends Scene
                 ? this.add.graphics().lineStyle(5,0xffe4c4).lineBetween(25,24,48,47).lineBetween(25,47,48,24)
                 : drawLandscape(this,0,0,TILE,tool,{}).setPosition(38,48).setScale(.34);
             if (tool === 'tarmac') sample.setPosition(38,36).setScale(.23);
-            if (tool === 'bush' || tool === 'flowers' || tool === 'fence') sample.setPosition(38,35);
+            if (tool === 'bush' || tool === 'flowers' || tool === 'fence'
+                || tool === 'gravel' || tool === 'bench' || tool === 'picnic' || tool === 'pond') sample.setPosition(38,35);
             row.add(sample);
-            row.add(this.add.text(70,14,LAND_LABELS[i],{
+            row.add(this.add.text(70,14,LAND_COPY[tool][0],{
                 fontFamily:'Arial Black',fontSize:20,color:'#ffedcf'
             }));
-            row.add(this.add.text(70,41,LAND_DETAILS[i],{
+            row.add(this.add.text(70,41,LAND_COPY[tool][1],{
                 fontFamily:'Arial, sans-serif',fontSize:15,color:'#d4dfd0'
             }));
             list.add(row);
@@ -973,15 +979,17 @@ export class Driving extends Scene
         this.landscapeArt.delete(key);
         const kind = this.landscaping[key];
         if (kind && this.canLandscape(col, row)) {
-            this.landscapeArt.set(key, drawLandscape(this, col, row, TILE, kind, this.landscaping));
+            this.landscapeArt.set(key, drawLandscape(this, col, row, TILE, kind, this.landscaping, true));
         }
     }
 
     clearLandscapePreview ()
     {
-        this.landscapeGhost?.destroy();
-        this.landscapeGhost = null;
-        if (this.landscapeGhostKey) this.landscapeArt.get(this.landscapeGhostKey)?.setVisible(true);
+        for (const [key, ghost] of this.landscapeGhosts) {
+            ghost?.destroy();
+            this.landscapeArt.get(key)?.setVisible(true);
+        }
+        this.landscapeGhosts.clear();
         this.landscapeGhostKey = null;
         this.landscapeCursor?.setVisible(false);
     }
@@ -997,11 +1005,26 @@ export class Driving extends Scene
         this.landscapeCursor?.setPosition((col+.5)*TILE,(row+.5)*TILE)
             .setFillStyle(erasing ? 0xffb0a4 : 0xffefd0, .15)
             .setStrokeStyle(4, erasing ? 0xffb0a4 : 0xffefd0, .95).setVisible(true);
-        if (this.landscapeTool !== 'erase') {
-            this.landscapeArt.get(key)?.setVisible(false);
-            const proposal = { ...this.landscaping, [key]: this.landscapeTool };
-            this.landscapeGhost = drawLandscape(this,col,row,TILE,this.landscapeTool,proposal)
-                .setName('landscape-ghost').setAlpha(.76);
+        const oldKind = this.landscaping[key];
+        const newKind = this.landscapeTool === 'erase' ? undefined : this.landscapeTool;
+        const proposal = { ...this.landscaping };
+        if (newKind) proposal[key] = newKind;
+        else delete proposal[key];
+        const previewCell = (c:number,r:number,kind:LandscapeKind|undefined,selected:boolean)=>{
+            const cell = `${c},${r}`;
+            this.landscapeArt.get(cell)?.setVisible(false);
+            const ghost=kind ? drawLandscape(this,c,r,TILE,kind,proposal,selected && kind==='pond')
+                .setName(selected?'landscape-ghost':'landscape-ghost-'+cell).setAlpha(selected?.76:1) : null;
+            this.landscapeGhosts.set(cell,ghost);
+        };
+        previewCell(col,row,newKind,true);
+        if (oldKind !== newKind && (joinsNeighbours(oldKind) || joinsNeighbours(newKind))) {
+            for (const [dx,dy] of LANDSCAPE_NEIGHBOURS) {
+                const c=col+dx, r=row+dy, neighbour=`${c},${r}`;
+                const kind=proposal[neighbour];
+                if (this.landscapeArt.has(neighbour) && joinsNeighbours(kind) && (kind===oldKind || kind===newKind))
+                    previewCell(c,r,kind,false);
+            }
         }
     }
 
@@ -1062,7 +1085,7 @@ export class Driving extends Scene
     saveAndRefreshLandscaping (col: number, row: number)
     {
         saveLandscaping(this.map.id, this.landscaping);
-        for (const [dx, dy] of [[0,0],[-1,0],[1,0],[0,-1],[0,1]]) {
+        for (const [dx, dy] of [[0,0], ...LANDSCAPE_NEIGHBOURS]) {
             this.refreshLandscapeCell(col+dx, row+dy);
         }
     }

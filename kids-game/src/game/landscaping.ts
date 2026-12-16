@@ -1,8 +1,13 @@
 import type { GameObjects, Scene } from 'phaser';
 
-export const LANDSCAPE_TOOLS = ['tree', 'bush', 'flowers', 'fence', 'tarmac'] as const;
+export const LANDSCAPE_TOOLS = ['tree', 'bush', 'flowers', 'fence', 'tarmac', 'gravel', 'bench', 'picnic', 'pond'] as const;
 export type LandscapeKind = typeof LANDSCAPE_TOOLS[number];
 export type Landscaping = Record<string, LandscapeKind>;
+export type LandscapeArt = GameObjects.Graphics | GameObjects.Container;
+export const LANDSCAPE_NEIGHBOURS = [[-1,0],[1,0],[0,-1],[0,1]] as const;
+export function joinsNeighbours(kind: LandscapeKind | undefined): boolean {
+    return kind === 'gravel' || kind === 'fence' || kind === 'tarmac';
+}
 const SAVE_KEY = 'kids-game-landscaping';
 
 function loadAll(): Record<string, Landscaping> {
@@ -28,8 +33,8 @@ export function saveLandscaping(mapId: string, layout: Landscaping): void {
 }
 
 export function drawLandscape(
-    scene: Scene, col: number, row: number, tile: number, kind: LandscapeKind, layout: Landscaping
-): GameObjects.Graphics {
+    scene: Scene, col: number, row: number, tile: number, kind: LandscapeKind, layout: Landscaping, animate = false
+): LandscapeArt {
     const x=(col+.5)*tile, y=(row+.5)*tile;
     const g=scene.add.graphics().setPosition(x,y).setName('landscape-'+col+','+row+'-'+kind);
     const ink = 0x433b32;
@@ -48,7 +53,107 @@ export function drawLandscape(
         }
         return g;
     }
+    if (kind==='gravel') {
+        g.setDepth(.61);
+        const half=tile/2, width=39;
+        const arms=LANDSCAPE_NEIGHBOURS.filter(([dc,dr]) => layout[(col+dc)+','+(row+dr)]==='gravel');
+        const bed=(r:number, colour:number)=>{
+            g.fillStyle(colour).fillRoundedRect(-r,-r,r*2,r*2,12);
+            for (const [dc,dr] of arms) {
+                const left=dc===-1?-half:-r, top=dr===-1?-half:-r;
+                g.fillRect(left,top,(dc===1?half:r)-left,(dr===1?half:r)-top);
+            }
+        };
+        bed(width,0x887452);
+        bed(width-3,0xba9d6e);
+        bed(width-7,0xd8bf8d);
+        for (let i=0;i<155;i++) {
+            const px=-half+4+(i*71+col*17)%(tile-8);
+            const py=-half+4+(i*39+row*19)%(tile-8);
+            if (!(Math.abs(px)<30 && Math.abs(py)<30)
+                && !arms.some(([dc,dr])=>dc!==0? px*dc>=30 && Math.abs(py)<30 : py*dr>=30 && Math.abs(px)<30)) continue;
+            g.fillStyle([0x9e825a,0xf7e7bd,0xb39262][i%3],.7).fillEllipse(px,py,3+i%5,2+i%3);
+        }
+        return g;
+    }
     g.setDepth(10+y/1000);
+    if (kind==='bench' || kind==='picnic') {
+        const board=(px:number,py:number,w:number,h:number,colour:number)=>{
+            g.fillStyle(colour).fillRoundedRect(px,py,w,h,3);
+            g.lineStyle(2,ink,.9).strokeRoundedRect(px,py,w,h,3);
+            g.lineStyle(1,0xf7d59e,.7).lineBetween(px+5,py+3,px+w-5,py+3);
+        };
+        g.fillStyle(0x383c2c,.23).fillEllipse(11,12,113,40);
+        if (kind==='bench') {
+            for (const px of [-37,36]) {
+                g.lineStyle(6,0x344b3f).lineBetween(px,13,px+3,-32).lineBetween(px+14,9,px+3,-6);
+            }
+            board(-47,-34,95,10,0xa76645);
+            board(-47,-22,95,10,0xbb7951);
+            board(-46,-8,96,15,0xc58c56);
+            g.lineStyle(2,0x6f442f).lineBetween(-43,0,46,0);
+        } else {
+            for (const px of [-31,32]) {
+                g.lineStyle(7,ink).lineBetween(px-9,21,px+9,-16).lineBetween(px+9,21,px-9,-16);
+                g.lineStyle(4,0x926345).lineBetween(px-9,20,px+9,-15).lineBetween(px+9,20,px-9,-15);
+            }
+            board(-56,-15,110,10,0xb97d50);
+            board(-50,-30,100,27,0xcf9b66);
+            g.lineStyle(1.7,0x8e5e43).lineBetween(-47,-21,47,-21).lineBetween(-47,-12,47,-12);
+            board(-56,3,110,12,0xbe8451);
+        }
+        return g;
+    }
+    if (kind==='pond') {
+        // Keep the water and the ducks in the same container, so preview,
+        // sidebar, depth ordering and destruction all share one art object.
+        const pond=scene.add.container(x,y,[g.setPosition(0,0)])
+            .setDepth(.65).setName('landscape-'+col+','+row+'-pond');
+        g.fillStyle(0x4f664a,.4).fillEllipse(7,7,159,105);
+        g.fillStyle(0x6a7951).fillEllipse(0,0,151,103);
+        g.lineStyle(2,0x465b42).strokeEllipse(0,0,151,103);
+        g.fillStyle(0x98ac78).fillEllipse(-1,-1,145,96);
+        g.fillStyle(0x4b8887).fillEllipse(0,1,136,88);
+        g.fillStyle(0x76b3aa).fillEllipse(-10,-10,113,60);
+        for (let i=0;i<15;i++) {
+            const px=-45+i*19%87, py=-22+i*11%50;
+            g.lineStyle(1.6,i%2?0xd1dec2:0x367f81,.65).lineBetween(px,py,px+7+i%6,py+.5);
+        }
+        for (const [px,py,w] of [[-61,27,15],[56,-29,13],[66,13,12],[-18,44,10]]) {
+            g.fillStyle(0xa6a78d).fillEllipse(px,py,w,7);
+            g.lineStyle(1,0x5f684f).strokeEllipse(px,py,w,7);
+        }
+        for (const [px,py] of [[-65,6],[56,24],[-36,-36]]) {
+            g.lineStyle(2,0x496e46).lineBetween(px,py+1,px-5,py-16)
+                .lineBetween(px,py+1,px+2,py-21).lineBetween(px,py+1,px+8,py-11);
+            g.fillStyle(0x815c43).fillEllipse(px+2,py-21,4,8);
+        }
+        const ducks=[0,1].map((i)=>{
+            const duck=scene.add.graphics().setName('park-duck-'+i);
+            duck.lineStyle(1,0xd4ede2,.7).strokeEllipse(-3,4,24,8);
+            duck.fillStyle(i===0?0xe8d6a6:0xe8bd68).fillEllipse(0,0,16,8);
+            duck.lineStyle(1.2,ink).strokeEllipse(0,0,16,8);
+            duck.fillStyle(i===0?0x476a54:0xebcc81).fillCircle(5,-5,4.5);
+            duck.fillStyle(0xe9a450).fillEllipse(10,-4,6,2.6);
+            duck.fillStyle(0x2f372e).fillCircle(6,-6,1);
+            pond.add(duck);
+            return duck;
+        });
+        const swim={progress:0};
+        const position=()=>{
+            const phase=swim.progress*Math.PI*2+pick*.43;
+            for (const [i,duck] of ducks.entries()) {
+                const a=phase+i*.62;
+                duck.setPosition(Math.sin(a)*39,Math.cos(a)*22).setScale(Math.cos(a)>=0?1:-1,i===0?1:.8);
+            }
+        };
+        position();
+        if (animate) {
+            const tween=scene.tweens.add({targets:swim,progress:1,duration:12000,repeat:-1,onUpdate:position});
+            pond.once('destroy',()=>tween.remove());
+        }
+        return pond;
+    }
     if (kind==='tree') {
         const shades=[[0x496b40,0x718e4c,0x9baa65],[0x476c54,0x6c936a,0xabc27a],[0x46695a,0x699060,0x9caa77]][pick];
         g.fillStyle(0x4c4936,.24).fillEllipse(11,8,76,29);
