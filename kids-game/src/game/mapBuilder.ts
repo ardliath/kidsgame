@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapes } from './carShapes';
+import { drawComicShopfront } from './comicShopfront';
 import { loadBuiltHouses, loadDemolished, loadExtraExits, loadExtraRoads, loadExtraSites, loadGeneratedMaps, loadPendingSpecialBuilding, loadPlayerName, loadUnlockedTowns, loadVisitedHouses, saveBuiltHouses, saveDemolished, saveExtraRoads, saveExtraSite, saveExtraSites, savePendingSpecialBuilding } from './storage';
 
 export const TILE = 200;
@@ -944,6 +945,11 @@ export function buildMap (scene: Scene, map: MapData): BuiltMap
         rect.setStrokeStyle(8, darker);
         rect.setName(id);
         rect.setData('houseId', id);
+
+        if (map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat')
+        {
+            drawComicShopfront(scene, hx, hy, hw, hh);
+        }
 
         if (sign)
         {
