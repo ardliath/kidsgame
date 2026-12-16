@@ -52,7 +52,7 @@ export class Cooking extends Scene
     //  Stir step
     stirsLeft = 0;
     stirFrom = PALE_FOOD;
-    spoon: Phaser.GameObjects.Rectangle | null = null;
+    spoon: Phaser.GameObjects.Graphics | null = null;
 
     //  His pantry (home fridge) — the only food store. Fetch steps draw from
     //  it wherever he's cooking; empty means a trip to the shop.
@@ -277,11 +277,27 @@ export class Cooking extends Scene
         const x = this.panX;
         const y = this.panY;
 
-        this.surfaceLayer.add(this.add.rectangle(x, COUNTER_Y - 12, 320, 14, 0x455a64));
-        this.surfaceLayer.add(this.add.ellipse(x + 9, y + 32, 258, 29, 0x6a4b43, .28));
-        this.surfaceLayer.add(this.add.ellipse(x, y + 24, 240, 34, 0x375557).setStrokeStyle(4, 0x40313b));
-        this.surfaceLayer.add(this.add.rectangle(x + 175, y - 10, 110, 16, 0x455a64));
-        this.surfaceLayer.add(this.add.ellipse(x, y, 230, 60, 0x546a67).setStrokeStyle(5, 0x40313b));
+        const enamel = this.add.graphics({ x, y }).setName('comic-pasta-pan');
+        const ink = 0x40313b;
+        enamel.fillStyle(0x574035, .30).fillEllipse(8, 48, 269, 31);
+        enamel.fillStyle(ink).fillRoundedRect(-157, 43, 314, 15, 5);
+        enamel.fillStyle(0x777e70).fillRoundedRect(-152, 45, 305, 5, 2);
+        enamel.fillStyle(ink).fillRoundedRect(96, -16, 137, 26, 11);
+        enamel.fillStyle(0x64847a).fillRoundedRect(107, -12, 119, 17, 8);
+        enamel.fillStyle(0xc4ad8e).fillRoundedRect(144, -8, 71, 4, 2);
+        enamel.fillStyle(ink).fillRoundedRect(-159, -14, 62, 25, 10);
+        enamel.fillStyle(0x9aad94).fillRoundedRect(-154, -10, 51, 16, 7);
+        enamel.fillStyle(0x564348).fillRoundedRect(-143, -7, 22, 8, 3);
+        enamel.fillStyle(ink).fillRoundedRect(-118, -1, 236, 52, 24);
+        enamel.fillStyle(0x426660).fillRoundedRect(-113, 3, 226, 43, 21);
+        enamel.fillStyle(0x719589).fillRoundedRect(-105, 8, 181, 27, 15);
+        enamel.fillStyle(0xb4c0a4, .74).fillRoundedRect(-88, 29, 130, 5, 3);
+        enamel.fillStyle(ink).fillEllipse(0, -2, 238, 68);
+        enamel.fillStyle(0xe3ceb0).fillEllipse(0, -3, 225, 59);
+        enamel.fillStyle(0x475d5a).fillEllipse(0, -5, 208, 48);
+        enamel.fillStyle(0x697f74).fillEllipse(-4, -3, 192, 42);
+        enamel.lineStyle(2, 0xece0bd, .9).lineBetween(-72, -24, -34, -29);
+        this.surfaceLayer.add(enamel);
 
         //  Contents start invisible: an empty pan
         this.panContents = this.add.ellipse(x, y - 6, 190, 36, WATER_COLOUR).setAlpha(0);
@@ -538,7 +554,13 @@ export class Cooking extends Scene
         this.stirFrom = this.panContents ? this.panContents.fillColor : PALE_FOOD;
         this.instruction.setText(`Stir it ${this.stirsLeft} times!`);
 
-        this.spoon = this.add.rectangle(this.panX + 40, this.panY - 70, 14, 110, 0x8d6e63).setStrokeStyle(3, 0x5d4037);
+        const spoon = this.add.graphics({ x: this.panX + 40, y: this.panY - 70 }).setName('comic-wooden-spoon');
+        spoon.fillStyle(0x573b3a).fillRoundedRect(-6, -59, 12, 99, 6).fillEllipse(0, 44, 32, 39);
+        spoon.fillStyle(0xaf764c).fillRoundedRect(-4, -57, 8, 94, 4).fillEllipse(0, 43, 26, 34);
+        spoon.fillStyle(0xce965f).fillRoundedRect(-3, -54, 3, 82, 2).fillEllipse(-2, 40, 19, 25);
+        spoon.lineStyle(1.5, 0x98603e, .85).lineBetween(3, 30, 5, 49).lineBetween(-4, 37, -2, 51);
+        spoon.fillStyle(0xebba7d, .85).fillEllipse(-6, 33, 6, 11);
+        this.spoon = spoon;
         this.stepLayer.add(this.spoon);
 
         const zone = this.add.zone(this.panX, this.panY - 30, 280, 160).setInteractive();
@@ -602,13 +624,47 @@ export class Cooking extends Scene
         ];
         slices.forEach(s => this.stepLayer.add(s));
 
-        const body = this.add.rectangle(x, y, 260, 160, 0xb0bec5).setStrokeStyle(6, 0x78909c);
+        const ink = 0x45313a;
+        const body = this.add.graphics({ x, y }).setName('comic-enamel-toaster');
+        body.fillStyle(0x594337, 0.26).fillEllipse(12, 79, 296, 33);
+        body.fillStyle(ink).fillRoundedRect(-109, 59, 38, 25, 7).fillRoundedRect(66, 59, 38, 25, 7);
+        body.fillStyle(0xa38672).fillRoundedRect(-107, 62, 34, 14, 4).fillRoundedRect(68, 62, 34, 14, 4);
+        body.fillStyle(ink).fillRoundedRect(-143, -65, 287, 135, 30);
+        body.fillStyle(0x658880).fillRoundedRect(-140, -61, 281, 122, 27);
+        body.fillStyle(0x91b0a2).fillRoundedRect(-135, -56, 239, 104, 24);
+        body.fillStyle(0xaec3ad, .78).fillRoundedRect(-128, -45, 218, 47, 19);
+        body.fillStyle(0xd9d0ad, .88).fillRoundedRect(-117, -41, 166, 5, 2);
+        body.fillStyle(ink, .27).fillRoundedRect(-127, 32, 229, 11, 5);
+        body.fillStyle(0x85a399).fillRoundedRect(110, -43, 21, 82, 9);
+        body.fillStyle(ink).fillRoundedRect(-145, -80, 290, 31, 16);
+        body.fillStyle(0xa68b75).fillRoundedRect(-141, -76, 282, 24, 12);
+        body.fillStyle(0xeee1c1).fillRoundedRect(-139, -78, 278, 19, 9);
+        for (const offset of [-45, 45])
+        {
+            body.fillStyle(0xb5a087).fillRoundedRect(offset - 38, -75, 76, 13, 5);
+            body.fillStyle(ink).fillRoundedRect(offset - 34, -74, 68, 9, 4);
+        }
+        body.fillStyle(ink).fillCircle(-78, 13, 13);
+        body.fillStyle(0xe2be91).fillCircle(-78, 13, 10);
+        body.lineStyle(2, ink).lineBetween(-79, 14, -74, 6);
+        body.fillStyle(0x865d55).fillCircle(-51, 13, 5);
         this.stepLayer.add(body);
-        this.stepLayer.add(this.add.rectangle(x - 45, y - 72, 70, 16, 0x455a64));
-        this.stepLayer.add(this.add.rectangle(x + 45, y - 72, 70, 16, 0x455a64));
 
-        const lever = this.add.rectangle(x + 155, y - 40, 36, 26, 0xef5350).setStrokeStyle(4, 0x8e0000);
-        this.stepLayer.add(this.add.rectangle(x + 145, y, 10, 110, 0x78909c));
+        const glow = this.add.graphics({ x, y }).setAlpha(0);
+        glow.fillStyle(0xe98e52, .8).fillRoundedRect(-77, -72, 64, 5, 3).fillRoundedRect(13, -72, 64, 5, 3);
+        glow.fillStyle(0xffca71, .30).fillEllipse(-45, -77, 73, 19).fillEllipse(45, -77, 73, 19);
+        glow.fillStyle(0xffa354).fillCircle(-51, 13, 4);
+        this.stepLayer.add(glow);
+
+        const track = this.add.graphics();
+        track.fillStyle(ink).fillRoundedRect(x + 139, y - 58, 13, 115, 6);
+        track.fillStyle(0xd0b69e).fillRoundedRect(x + 144, y - 53, 3, 106, 1);
+        this.stepLayer.add(track);
+        const lever = this.add.graphics({ x: x + 155, y: y - 40 }).setName('comic-toaster-lever');
+        lever.lineStyle(6, ink).lineBetween(-17, 1, 11, 1);
+        lever.fillStyle(ink).fillRoundedRect(-8, -12, 32, 25, 8);
+        lever.fillStyle(0xad5e4e).fillRoundedRect(-5, -9, 26, 18, 6);
+        lever.fillStyle(0xe9a97b).fillRoundedRect(-3, -8, 20, 4, 2);
         this.stepLayer.add(lever);
 
         const zone = this.add.zone(x + 150, y - 20, 110, 130).setInteractive();
@@ -623,15 +679,17 @@ export class Cooking extends Scene
 
             this.busy = true;
             zone.destroy();
+            glow.setAlpha(1);
 
             this.tweens.add({ targets: lever, y: y + 40, duration: 200 });
             this.tweens.add({ targets: slices, y: '+=40', duration: 200 });
-            this.tweens.add({ targets: body, x: x + 3, duration: 70, yoyo: true, repeat: 8, delay: 300 });
+            this.tweens.add({ targets: [body, glow], x: x + 3, duration: 70, yoyo: true, repeat: 8, delay: 300 });
 
             this.instruction.setText('Toasting...');
 
             this.time.delayedCall(1600, () => {
 
+                glow.setAlpha(0);
                 const toastColour = foodColour(this.recipe!.result.colour);
 
                 slices.forEach(s => s.setFillStyle(toastColour));

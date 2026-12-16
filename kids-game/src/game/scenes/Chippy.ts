@@ -1,3 +1,4 @@
+import { drawChippyTray } from '../comicChippyTray';
 import { comicShopkeeper } from '../comicShopPeople';
 import { drawComicFoodCounter, drawCounterChoice } from '../comicFoodCounter';
 import * as Phaser from 'phaser';
@@ -11,10 +12,6 @@ const CX = GAME_WIDTH / 2;
 //  The tray sits on the left, like a paper chip cone, wide open at the top;
 //  the picking controls run down the right, same layout as the café
 const TRAY_X = 320;
-const TRAY_TOP = 340;
-const TRAY_BOTTOM = 640;
-const TRAY_HALF_TOP = 130;
-const TRAY_HALF_BOT = 70;
 
 interface Option
 {
@@ -96,7 +93,7 @@ export class Chippy extends Scene
         this.drawShopkeeper();
         this.createHud();
 
-        this.trayGfx = this.add.graphics();
+        this.trayGfx = this.add.graphics().setName('comic-chippy-foam-tray');
 
         this.drawChipsControl();
         this.drawOptionRow('fish', 'Fish', this.fishChoices(), 360);
@@ -187,122 +184,16 @@ export class Chippy extends Scene
 
     //  ---- the tray ----
 
-    halfWidthAt (y: number): number
-    {
-        const t = (TRAY_BOTTOM - y) / (TRAY_BOTTOM - TRAY_TOP);
-
-        return TRAY_HALF_BOT + (TRAY_HALF_TOP - TRAY_HALF_BOT) * t;
-    }
-
     drawTray ()
     {
-        const g = this.trayGfx;
-        g.clear();
-
-        //  Chips, filling from the bottom; more portions means a fuller cone
-        if (this.chips > 0)
-        {
-            const level = 0.35 + (this.chips / this.config.maxChips) * 0.55;
-            const surfaceY = TRAY_BOTTOM - level * (TRAY_BOTTOM - TRAY_TOP);
-            const halfSurf = this.halfWidthAt(surfaceY);
-            const chipsColour = parseColour(this.config.chipsColour, 0xf4b942);
-            const chipsDark = Phaser.Display.Color.IntegerToColor(chipsColour).darken(20).color;
-
-            g.fillStyle(chipsColour, 1);
-            g.fillPoints([
-                new Phaser.Math.Vector2(TRAY_X - halfSurf, surfaceY),
-                new Phaser.Math.Vector2(TRAY_X + halfSurf, surfaceY),
-                new Phaser.Math.Vector2(TRAY_X + TRAY_HALF_BOT, TRAY_BOTTOM),
-                new Phaser.Math.Vector2(TRAY_X - TRAY_HALF_BOT, TRAY_BOTTOM)
-            ], true);
-
-            //  A scatter of individual chips across the surface for texture
-            for (let i = 0; i < 12; i++)
-            {
-                const cx = TRAY_X + (Math.random() - 0.5) * halfSurf * 1.7;
-                const cy = surfaceY + (Math.random() - 0.5) * 16;
-                g.fillStyle(chipsDark, 1);
-                g.fillRect(cx - 5, cy - 12, 10, 24);
-            }
-
-            this.drawFishOnTop(surfaceY, halfSurf);
-            this.drawSauce(surfaceY, halfSurf);
-            this.drawSaltVinegar(surfaceY, halfSurf);
-        }
-
-        //  The paper cone, drawn over the food as a pale wall + outline
-        const pts = [
-            new Phaser.Math.Vector2(TRAY_X - TRAY_HALF_TOP, TRAY_TOP),
-            new Phaser.Math.Vector2(TRAY_X + TRAY_HALF_TOP, TRAY_TOP),
-            new Phaser.Math.Vector2(TRAY_X + TRAY_HALF_BOT, TRAY_BOTTOM),
-            new Phaser.Math.Vector2(TRAY_X - TRAY_HALF_BOT, TRAY_BOTTOM)
-        ];
-
-        g.fillStyle(0xffedce, 0.22);
-        g.fillPoints(pts, true);
-        g.lineStyle(6, 0x252032, 1);
-        g.strokePoints(pts, true, true);
-
-        //  Rim ellipse at the open top
-        g.lineStyle(6, 0x252032, 1);
-        g.strokeEllipse(TRAY_X, TRAY_TOP, TRAY_HALF_TOP * 2, 26);
-        g.lineStyle(3, 0xffedce, 0.85);
-        g.lineBetween(TRAY_X - TRAY_HALF_TOP + 17, TRAY_TOP + 23, TRAY_X - TRAY_HALF_BOT + 13, TRAY_BOTTOM - 17);
-    }
-
-    drawFishOnTop (surfaceY: number, halfSurf: number)
-    {
-        if (!this.fish || this.fish.id === 'plain')
-        {
-            return;
-        }
-
-        const g = this.trayGfx;
-        const colour = parseColour(this.fish.colour, 0xf0dcae);
-        const dark = Phaser.Display.Color.IntegerToColor(colour).darken(25).color;
-
-        g.fillStyle(colour, 1);
-        g.fillEllipse(TRAY_X, surfaceY - 16, Math.min(halfSurf * 1.3, 150), 54);
-        g.lineStyle(4, dark, 1);
-        g.strokeEllipse(TRAY_X, surfaceY - 16, Math.min(halfSurf * 1.3, 150), 54);
-    }
-
-    drawSauce (surfaceY: number, halfSurf: number)
-    {
-        if (!this.sauce)
-        {
-            return;
-        }
-
-        const g = this.trayGfx;
-        const colour = parseColour(this.sauce.colour, 0xc62828);
-
-        g.fillStyle(colour, 1);
-
-        //  A wobbly drizzle across the top
-        for (let i = -2; i <= 2; i++)
-        {
-            const dx = i * (halfSurf / 3);
-            g.fillCircle(TRAY_X + dx, surfaceY - 30 + Math.abs(i) * 6, 8);
-        }
-    }
-
-    drawSaltVinegar (surfaceY: number, halfSurf: number)
-    {
-        if (!this.saltVinegar)
-        {
-            return;
-        }
-
-        const g = this.trayGfx;
-        g.fillStyle(0xffffff, 0.85);
-
-        for (let i = 0; i < 14; i++)
-        {
-            const sx = TRAY_X + (Math.random() - 0.5) * halfSurf * 1.6;
-            const sy = surfaceY + (Math.random() - 0.5) * 40;
-            g.fillCircle(sx, sy, 2.5);
-        }
+        const fish=this.fish?.id;
+        drawChippyTray(this.trayGfx,TRAY_X,451,{
+            portions:this.chips,
+            chipsColour:parseColour(this.config.chipsColour,0xf4b942),
+            fish:fish==='cod'||fish==='haddock'||fish==='sausage'?fish:null,
+            sauce:this.sauce?parseColour(this.sauce.colour,0xc62828):null,
+            salt:this.saltVinegar
+        });
     }
 
     //  ---- controls ----
