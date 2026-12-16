@@ -1,3 +1,4 @@
+import { BUILD_PLANS, brickSpans, foundationTrench, type Fitting, type Span } from '../buildPlans';
 import { drawBuilderBackdrop, drawDigGrass, drawTrench, stoneColour } from '../comicBuilder';
 import { cottagePaintTexture, cottageTrimColour } from '../comicStreet';
 import { houseArtHeightFactor, isPaintedHouseStyle, paintedHouseTexture, HOUSE_PLAN_CARDS, HOUSE_STYLE_NAMES, type HouseStyle } from '../houseStyles';
@@ -10,27 +11,10 @@ import { Driving } from './Driving';
 
 const CX = GAME_WIDTH / 2;
 
-//  The house front is a 5 x 4 wall of bricks above a dug foundation
-const BRICK_COLS = 5;
-const BRICK_ROWS = 4;
-const BRICK_W = 104;
-const BRICK_H = 56;
 const GROUND_Y = 700;
-const WALL_LEFT = CX - (BRICK_COLS * BRICK_W) / 2;
-
+const FLOOR_Y = GROUND_Y - 28;
 const SWATCH_NAMES = [ 'red', 'orange', 'yellow', 'green', 'blue', 'purple' ];
-
-//  Openings left in the wall while bricking (in half-brick units, same
-//  scale as BrickSlot.xUnits), filled in by hand once the rest is up
-const DOOR_UNITS: [number, number] = [ 4, 6 ];
-const WINDOW_UNITS: [number, number][] = [ [ 2, 4 ], [ 6, 8 ] ];
-
-//  Builders get paid!
 const BUILD_REWARD = 5;
-
-//  The foundations start as a top-down square plot; only the ring of tiles
-//  around the edge is the trench, dug one tap each, grass green to dirt brown
-const DIG_GRID = 5;
 const DIG_TILE = 72;
 const DIG_CENTRE_Y = 470;
 
@@ -53,7 +37,7 @@ interface BrickSlot
 {
     row: number;
     index: number;
-    xUnits: [number, number];
+    xUnits: Span;
     x: number;
     width: number;
     rect: Phaser.GameObjects.Rectangle;
@@ -184,7 +168,7 @@ export class Builder extends Scene
 
     beginDigging ()
     {
-        this.instruction.setText('Dig out the foundations!');
+        this.instruction.setText('Dig the ' + HOUSE_STYLE_NAMES[this.houseStyle].toLowerCase() + ' foundations!');
         this.trenchArt = this.add.graphics().setName('comic-builder-trench');
         this.createDirtGrid();
     }
@@ -199,41 +183,21 @@ export class Builder extends Scene
         return Math.round(548 * houseArtHeightFactor(this.houseStyle));
     }
 
-    //  A top-down look at the building plot: a 5x5 square of grass tiles.
-    //  Only the ring around the edge is the trench — tap a tile to dig it,
-    //  flipping it from grass green to dug-out brown. The 3x3 in the middle
-    //  is just the untouched lawn where the house floor will be.
+    get buildPlan () { return BUILD_PLANS[this.houseStyle]; }
+
     createDirtGrid ()
     {
-        const left = CX - (DIG_GRID * DIG_TILE) / 2;
-        const top = DIG_CENTRE_Y - (DIG_GRID * DIG_TILE) / 2;
-
-        for (let row = 0; row < DIG_GRID; row++)
-        {
-            for (let col = 0; col < DIG_GRID; col++)
-            {
-                const border = row === 0 || row === DIG_GRID - 1 || col === 0 || col === DIG_GRID - 1;
-
-                if (!border)
-                {
-                    //  Just untouched lawn — no outline, so it doesn't look
-                    //  tappable next to the trench ring that actually is
-                    continue;
-                }
-
-                const x = left + col * DIG_TILE + DIG_TILE / 2;
-                const y = top + row * DIG_TILE + DIG_TILE / 2;
-
-                const rect = this.add.rectangle(x, y, DIG_TILE - 6, DIG_TILE - 6, 0xf6eac8, 0.13);
-                rect.setStrokeStyle(3, 0xfcf0c8, .77);
-                rect.setInteractive();
-                this.allDigRects.push(rect);
-
-                const tile: DirtTile = { rect, row, col, dug: false };
-                this.dirtTiles.push(tile);
-
-                rect.on('pointerdown', () => this.digTile(tile));
-            }
+        const { footprint } = this.buildPlan;
+        const left = CX - Math.max(...footprint.map(row => row.length))*DIG_TILE/2;
+        const top = DIG_CENTRE_Y - footprint.length*DIG_TILE/2;
+        for (const {row,col} of foundationTrench(footprint)) {
+            const x=left+(col+.5)*DIG_TILE, y=top+(row+.5)*DIG_TILE;
+            const rect=this.add.rectangle(x,y,DIG_TILE-6,DIG_TILE-6,0xf6eac8,.13);
+            rect.setStrokeStyle(3,0xfcf0c8,.77).setInteractive();
+            this.allDigRects.push(rect);
+            const tile: DirtTile = { rect,row,col,dug:false };
+            this.dirtTiles.push(tile);
+            rect.on('pointerdown',()=>this.digTile(tile));
         }
     }
 
@@ -287,111 +251,42 @@ export class Builder extends Scene
     startBricks ()
     {
         //  Concrete pours into the trench
-        const concrete = this.add.rectangle(CX, GROUND_Y - 12, BRICK_COLS * BRICK_W + 16, 0, 0xa99a80);
+        const concrete = this.add.rectangle(CX, GROUND_Y - 12, this.buildPlan.wallWidth + 16, 0, 0xa99a80);
         this.tweens.add({ targets: concrete, height: 32, displayHeight: 32, duration: 300 });
 
-        this.instruction.setText('Lay the bricks!');
+        this.instruction.setText(this.houseStyle === 'townhouse' ? 'Build the wall up to the top floor!' : 'Lay the sandstone blocks!');
 
         this.buildBrickSlots();
     }
 
     brickY (row: number): number
     {
-        return GROUND_Y - 28 - 28 - row * BRICK_H;
+        return FLOOR_Y-(row+.5)*this.buildPlan.courseHeight;
     }
 
-    //  Lays out every brick-shaped gap in the wall up front. Even rows are
-    //  full bricks; odd rows are offset by half a brick (a half brick at
-    //  each end) so every brick sits over the joint of two bricks below —
-    //  a running bond, same as a real wall.
+    get wallLeft () { return CX-this.buildPlan.wallWidth/2; }
+    get unitWidth () { return this.buildPlan.wallWidth/this.buildPlan.units; }
+
     buildBrickSlots ()
     {
-        const halfUnit = BRICK_W / 2;
-
-        for (let row = 0; row < BRICK_ROWS; row++)
-        {
-            const offset = row % 2 === 1;
-            let pieces: [number, number][] = [];
-
-            if (!offset)
-            {
-                for (let c = 0; c < BRICK_COLS; c++)
-                {
-                    pieces.push([ c * 2, c * 2 + 2 ]);
-                }
-            }
-            else
-            {
-                pieces.push([ 0, 1 ]);
-
-                for (let c = 0; c < BRICK_COLS - 1; c++)
-                {
-                    pieces.push([ 1 + c * 2, 3 + c * 2 ]);
-                }
-
-                pieces.push([ BRICK_COLS * 2 - 1, BRICK_COLS * 2 ]);
-            }
-
-            //  Cut the door (rows 0-1) and windows (row 2) out of the wall,
-            //  capping the cut edges with a half brick when the row's own
-            //  bond doesn't already land exactly on the opening's edge
-            const openings = row <= 1 ? [ DOOR_UNITS ] : row === 2 ? WINDOW_UNITS : [];
-
-            for (const [ a, b ] of openings)
-            {
-                const next: [number, number][] = [];
-
-                for (const piece of pieces)
-                {
-                    if (piece[1] <= a || piece[0] >= b)
-                    {
-                        next.push(piece);
-                        continue;
-                    }
-
-                    if (piece[0] < a)
-                    {
-                        next.push([ piece[0], a ]);
-                    }
-
-                    if (piece[1] > b)
-                    {
-                        next.push([ b, piece[1] ]);
-                    }
-                }
-
-                pieces = next;
-            }
-
-            pieces.forEach((units, index) => {
-
-                const x = WALL_LEFT + (units[0] + units[1]) / 2 * halfUnit;
-                const width = (units[1] - units[0]) * halfUnit;
-
-                const rect = this.add.rectangle(x, this.brickY(row), width - 8, BRICK_H - 8, 0xffffff, 0.08);
-                rect.setStrokeStyle(3, 0xffffff, 0.35);
-
-                const slot: BrickSlot = { row, index, xUnits: units, x, width, rect, laid: false };
+        const { courses, courseHeight } = this.buildPlan;
+        for (let row=0; row<courses.length; row++) {
+            brickSpans(this.buildPlan,row).forEach((units,index)=>{
+                const width=(units[1]-units[0])*this.unitWidth;
+                const x=this.wallLeft+(units[0]+units[1])/2*this.unitWidth;
+                const rect=this.add.rectangle(x,this.brickY(row),width-8,courseHeight-8,0xffffff,.08);
+                rect.setStrokeStyle(3,0xffffff,.35);
+                const slot:BrickSlot={row,index,xUnits:units,x,width,rect,laid:false};
                 this.brickSlots.push(slot);
-
-                rect.on('pointerdown', () => this.layBrick(slot));
-
+                rect.on('pointerdown',()=>this.layBrick(slot));
             });
         }
 
-        this.totalPieces = this.brickSlots.length;
-
-        //  The ground row rests on the foundation, so it starts unlocked
-        for (const slot of this.brickSlots)
-        {
-            if (slot.row === 0)
-            {
-                this.unlockSlot(slot);
-            }
-        }
+        this.totalPieces=this.brickSlots.length;
+        for (const slot of this.brickSlots) if (slot.row===0) this.unlockSlot(slot);
     }
 
-    overlaps (a: [number, number], b: [number, number]): boolean
+    overlaps (a: Span, b: Span): boolean
     {
         return a[0] < b[1] && b[0] < a[1];
     }
@@ -443,20 +338,20 @@ export class Builder extends Scene
 
         slot.rect.destroy();
 
-        const colour = stoneColour(slot.row,slot.index);
+        const colour = stoneColour(slot.row, slot.index);
         const darker = 0xa58a66;
 
-        const brick = this.add.rectangle(slot.x, this.brickY(slot.row), slot.width - 8, BRICK_H - 8, colour);
+        const brick = this.add.rectangle(slot.x, this.brickY(slot.row), slot.width - 8, this.buildPlan.courseHeight - 8, colour);
         brick.setStrokeStyle(4, darker);
         brick.setScale(0);
         this.tweens.add({ targets: brick, scaleX: 1, scaleY: 1, duration: 140, ease: 'Back.Out' });
 
         this.masonry.push(brick);
         const finish=this.add.graphics().setName('comic-builder-stone-grain');
-        const left=slot.x-slot.width/2+7, top=this.brickY(slot.row)-BRICK_H/2+8;
+        const left=slot.x-slot.width/2+7, top=this.brickY(slot.row)-this.buildPlan.courseHeight/2+8;
         finish.lineStyle(2,0xffe8be,.8).lineBetween(left+2,top+2,slot.x+slot.width/2-9,top+2);
-        finish.lineStyle(2,0x886b50,.48).lineBetween(left+2,top+BRICK_H-18,slot.x+slot.width/2-9,top+BRICK_H-18);
-        for(let i=0;i<7;i++)finish.fillStyle(i%2?0x967052:0xffedc6,.34)
+        finish.lineStyle(2,0x886b50,.48).lineBetween(left+2,top+this.buildPlan.courseHeight-18,slot.x+slot.width/2-9,top+this.buildPlan.courseHeight-18);
+        for(let i=0;i<(this.houseStyle==='farmhouse'?11:7);i++)finish.fillStyle(i%2?0x967052:0xffedc6,.34)
             .fillEllipse(left+5+(i*17)%(slot.width-24),top+7+(i*11)%29,3+i%4,1.2+i%2);
         this.masonry.push(finish);
 
@@ -475,18 +370,18 @@ export class Builder extends Scene
         }
     }
 
-    //  The wall's up; the door and window holes are left showing the sky
-    //  through them, same pulsing look as an unlocked brick, until he taps
-    //  each one in by hand
     decorate ()
     {
-        this.instruction.setText('Tap in the door and windows!');
+        this.instruction.setText(this.houseStyle === 'farmhouse'
+            ? 'Fit the windows, door and barn doors!'
+            : 'Tap in the doors and windows!');
 
-        this.addOpening(CX, GROUND_Y - 84, 96, 104, () => this.placeDoor());
-
-        for (const wx of [ CX - 104, CX + 104 ])
-        {
-            this.addOpening(wx, this.brickY(2), 96, 48, () => this.placeWindow(wx));
+        for (const fitting of this.buildPlan.fittings) {
+            const x=this.wallLeft+(fitting.span[0]+fitting.span[1])/2*this.unitWidth;
+            const y=FLOOR_Y-(fitting.base+fitting.courses/2)*this.buildPlan.courseHeight;
+            const width=(fitting.span[1]-fitting.span[0])*this.unitWidth-8;
+            const height=fitting.courses*this.buildPlan.courseHeight-8;
+            this.addOpening(x,y,width,height,()=>this.placeFitting(fitting,x,y,width,height));
         }
     }
 
@@ -531,44 +426,46 @@ export class Builder extends Scene
         }
     }
 
-    placeDoor ()
+    placeFitting (fitting: Fitting, x: number, y: number, width: number, height: number)
     {
-        const door=this.add.graphics().setPosition(CX,GROUND_Y-84).setName('comic-builder-door').setScale(0);
-        door.fillStyle(0x416d68).fillRoundedRect(-42,-52,84,104,6);
-        door.lineStyle(4,0x503d39).strokeRoundedRect(-42,-52,84,104,6);
-        door.fillStyle(0xa3c6b9).fillRoundedRect(-23,-39,46,26,4);
-        door.lineStyle(3,0x503d39).strokeRoundedRect(-23,-39,46,26,4).lineBetween(0,-39,0,-13);
-        door.fillStyle(0xe5c875).fillCircle(26,4,6);
-        this.masonry.push(door);
-        this.tweens.add({targets:door,scaleX:1,scaleY:1,duration:200,ease:'Back.Out'});
-    }
-
-    placeWindow (wx: number)
-    {
-        const window=this.add.graphics().setPosition(wx,this.brickY(2)).setName('comic-builder-window').setScale(0);
+        const part=this.add.graphics().setPosition(x,y).setName('comic-builder-'+fitting.kind).setScale(0);
+        const w=width*.45, h=height*.47, ink=0x503d39;
         const trim=cottageTrimColour(NAMED_COLOURS[this.chosenColour]);
-        if (this.houseStyle === 'bungalow') {
-            for (const x of [-51, 35]) {
-                window.fillStyle(trim).fillRoundedRect(x, -25, 16, 48, 2);
-                window.lineStyle(3, 0x503d39).strokeRoundedRect(x, -25, 16, 48, 2);
-                for (let y = -18; y < 21; y += 7) {
-                    window.lineStyle(2, 0x503d39, .5).lineBetween(x + 2, y, x + 14, y);
-                }
-            }
-            window.fillStyle(0xf8e5bd).fillRect(-36, -28, 72, 53);
-            window.lineStyle(3, 0x503d39).strokeRect(-36, -28, 72, 53);
-            window.fillStyle(0x779c9f).fillRect(-30, -22, 60, 41);
-            window.lineStyle(3, 0xf8e5bd).lineBetween(0, -22, 0, 19);
-            window.fillStyle(0xcfac84).fillRoundedRect(-43, 24, 86, 7, 2);
+        const box=(left:number,top:number,wide:number,tall:number,colour:number,radius=3)=>{
+            part.fillStyle(colour).fillRoundedRect(left,top,wide,tall,radius);
+            part.lineStyle(3,ink).strokeRoundedRect(left,top,wide,tall,radius);
+        };
+        if (fitting.kind==='barn') {
+            box(-w,-h,w*2,h*2,0x55776b);
+            for(let i=-3;i<=3;i++) part.lineStyle(2,0x3d584c).lineBetween(i*w/4,-h,i*w/4,h);
+            part.lineStyle(3,0xb7bc93).lineBetween(-w,-h,0,h).lineBetween(0,h,w,-h);
+            part.lineStyle(3,ink).lineBetween(0,-h,0,h);
+        } else if (fitting.kind==='door') {
+            box(-w,-h,w*2,h*2,0x416d68,5);
+            box(-w*.62,-h*.76,w*1.24,h*.52,0xa3c6b9);
+            part.lineStyle(2,ink).lineBetween(0,-h*.76,0,-h*.24);
+            part.fillStyle(0xe5c875).fillCircle(w*.62,h*.16,4);
+        } else if (fitting.kind==='loft') {
+            box(-w*.78,-h,w*1.56,h*2,0xf8e5bd,8);
+            part.fillStyle(0x779c9f).fillRoundedRect(-w*.61,-h*.74,w*1.22,h*1.48,4);
+            part.lineStyle(2,0xffe9b7).lineBetween(0,-h*.74,0,h*.74);
         } else {
-            window.fillStyle(trim).fillRoundedRect(-47,-35,94,70,5);
-            window.lineStyle(4,0x503d39).strokeRoundedRect(-47,-35,94,70,5);
-            window.fillStyle(0xb0cfc2).fillRoundedRect(-32,-25,64,50,3);
-            window.lineStyle(3,0xffe9b7).lineBetween(-32,0,32,0).lineBetween(0,-25,0,25);
-            window.fillStyle(0xc5a588).fillRoundedRect(-53,29,106,8,3);
+            const shutter=w*(fitting.kind==='picture'?.19:.24);
+            box(-w,-h,shutter,h*2,trim);
+            box(w-shutter,-h,shutter,h*2,trim);
+            for(const edge of [-w,w-shutter]) {
+                for(let t=-.68;t<.85;t+=.35) part.lineStyle(1,ink,.5).lineBetween(edge+2,t*h,edge+shutter-2,t*h);
+            }
+            const inner=w-shutter;
+            box(-inner,-h,inner*2,h*2,0xffe6bb);
+            part.fillStyle(0x779c9f).fillRect(-inner+4,-h+4,inner*2-8,h*2-8);
+            part.lineStyle(2,0xffe9b7).lineBetween(0,-h+4,0,h-4);
+            if(fitting.kind==='shutters') part.lineBetween(-inner+4,0,inner-4,0);
+            if(fitting.kind==='picture') part.lineBetween(-inner+5,h*.5,-inner*.15,-h*.75);
+            part.fillStyle(0xc5a588).fillRoundedRect(-inner-3,h-1,inner*2+6,5,2);
         }
-        this.masonry.push(window);
-        this.tweens.add({targets:window,scaleX:1,scaleY:1,duration:200,ease:'Back.Out'});
+        this.masonry.push(part);
+        this.tweens.add({targets:part,scaleX:1,scaleY:1,duration:200,ease:'Back.Out'});
     }
 
     raiseRoof ()
