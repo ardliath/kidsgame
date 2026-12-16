@@ -2,7 +2,7 @@ import { STREET_DEPTH } from '../comicStreet';
 import { COMIC_ASPHALT } from '../comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { buildCarShapes, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
+import { streetCarShapes, faceStreetVehicle, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
 import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob } from '../deliveries';
 import { buildMap, CAR_RADIUS, DEFAULT_MAP, Edge, EDGE_ENTRY_INSET, edgeDestination, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
@@ -305,7 +305,7 @@ export class Driving extends Scene
 
         this.car = this.buildCar(spawn.x, spawn.y);
         this.lastInterior = { x: spawn.x, y: spawn.y };
-        this.car.rotation = this.heading;
+        faceStreetVehicle(this.car,this.heading);
         this.car.setDepth(10+this.car.y/1000);
 
         this.dirtSpeckles = [];
@@ -1523,7 +1523,7 @@ export class Driving extends Scene
     {
         const model = this.registry.get('carModel') as string;
         const colour = this.registry.get('carColour') as number;
-        return buildCarShapes(this, model, colour);
+        return streetCarShapes(this, model, colour);
     }
 
     private repaintFleet ()
@@ -1534,7 +1534,7 @@ export class Driving extends Scene
         for (const { model, container } of this.parkedFleetArt)
         {
             container.removeAll(true);
-            container.add(buildCarShapes(this, model, colour));
+            container.add(streetCarShapes(this, model, colour, container.rotation));
         }
     }
 
@@ -1542,6 +1542,7 @@ export class Driving extends Scene
     {
         this.car.removeAll(true);
         this.car.add(this.playerCarArt());
+        faceStreetVehicle(this.car,this.heading);
 
         //  removeAll() just destroyed any speckles along with everything
         //  else, so force a full rebuild rather than trusting the count check
@@ -1593,7 +1594,7 @@ export class Driving extends Scene
 
         const park = (model: string, x: number, y: number, heading: number, swappable: boolean) => {
 
-            const container = this.add.container(x, y, buildCarShapes(this, model, colour));
+            const container = this.add.container(x, y, streetCarShapes(this, model, colour, heading));
             container.setRotation(heading).setDepth(10+y/1000);
             this.parkedFleetArt.push({ model, container });
 
@@ -1741,7 +1742,7 @@ export class Driving extends Scene
             const body = npc.container.body as Phaser.Physics.Arcade.Body;
 
             body.setVelocity(Math.sin(npc.heading) * NPC_SPEED, -Math.cos(npc.heading) * NPC_SPEED);
-            npc.container.rotation = npc.heading;
+            faceStreetVehicle(npc.container,npc.heading);
             npc.container.setVisible(!this.isHiddenTunnelAt(npc.container.x, npc.container.y)).setDepth(10+npc.container.y/1000);
 
             const distance = Phaser.Math.Distance.Between(npc.container.x, npc.container.y, npc.targetX, npc.targetY);
@@ -1768,7 +1769,7 @@ export class Driving extends Scene
         }
 
         (this.car.body as Phaser.Physics.Arcade.Body).reset(this.startPos.x, this.startPos.y);
-        this.car.rotation = 0;
+        faceStreetVehicle(this.car,0);
         this.heading = 0;
         this.speed = 0;
     }
@@ -1801,7 +1802,7 @@ export class Driving extends Scene
         }
 
         (this.car.body as Phaser.Physics.Arcade.Body).reset(data.x, data.y);
-        this.car.rotation = data.heading;
+        faceStreetVehicle(this.car,data.heading);
         this.heading = data.heading;
         this.speed = 0;
     }
@@ -1902,7 +1903,7 @@ export class Driving extends Scene
         const body = this.car.body as Phaser.Physics.Arcade.Body;
         body.setVelocity(Math.sin(this.heading) * this.speed, -Math.cos(this.heading) * this.speed);
 
-        this.car.rotation = this.heading;
+        faceStreetVehicle(this.car,this.heading);
         this.car.setDepth(10+this.car.y/1000);
 
         //  Hidden while genuinely underground, rather than visibly driving

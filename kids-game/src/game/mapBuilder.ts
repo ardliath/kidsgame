@@ -3,7 +3,7 @@ import { drawComicHouseRoof } from './comicHouse';
 import { COMIC_CENTRE_LINE, COMIC_KERB } from './comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { buildCarShapes } from './carShapes';
+import { streetCarShapes, faceStreetVehicle } from './carShapes';
 import { drawComicShopfront } from './comicShopfront';
 import { drawComicPetrol } from './comicPetrol';
 import { comicTree } from './comicScenery';
@@ -971,7 +971,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
         if(cottage) {
             rect.setVisible(false);
-            cottagePlot(scene,id,hx,hy,hw,hh,body,solid,access);
+            cottagePlot(scene,id,hx,hy,hw,hh,body,solid,access,colour);
         } else {
             const comicIceCream = map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat' && facing === 'south';
             if (comicIceCream)
@@ -1391,9 +1391,9 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         const facing = car.facing ?? 'north';
         const colour = parseColour(car.colour, 0xbdbdbd);
 
-        const npc = scene.add.container(cx, cy, buildCarShapes(scene, car.model ?? 'hatch', colour));
+        const npc = scene.add.container(cx, cy, streetCarShapes(scene, car.model ?? 'hatch', colour));
         const heading = facingRotation[facing];
-        npc.setRotation(heading);
+        faceStreetVehicle(npc,heading);
 
         scene.physics.add.existing(npc);
         (npc.body as Phaser.Physics.Arcade.Body).setCircle(34);

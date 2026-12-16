@@ -12,7 +12,36 @@ export function cottageFootprint(edge:StreetEdge|undefined, x:number,y:number,w:
         y:y+(edge==='north'?h*.14:-h*.21), w:Math.min(188,w*.59), h:Math.min(134,h*.49) };
 }
 
-export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:number,b:Rect,solid:Solid,edge:StreetEdge|undefined) {
+function cottagePaintTexture(scene:Scene, colour:number) {
+    const key='seaside-cottage-'+(colour&0xffffff).toString(16).padStart(6,'0');
+    if(scene.textures.exists(key)) return key;
+
+    const source=scene.textures.get('seaside-cottage').getSourceImage() as HTMLImageElement;
+    const width=source.width,height=source.height;
+    const texture=scene.textures.createCanvas(key,width,height);
+    if(!texture) return 'seaside-cottage';
+
+    const c=texture.getContext();
+    c.drawImage(source,0,0);
+    const art=c.getImageData(0,0,width,height);
+    const target=[(colour>>16)&255,(colour>>8)&255,colour&255];
+    // Paint only the terracotta tiles. Keep the sandstone, linework,
+    // chimney, window glass, door, and the source texture's alpha untouched.
+    for(let y=Math.floor(height*.17);y<height*.565;y++){
+        for(let x=0;x<width;x++){
+            const i=(y*width+x)*4;
+            const [r,g,b]=[art.data[i],art.data[i+1],art.data[i+2]];
+            if(art.data[i+3]===0 || r<80 || r-g<28 || g-b<12)continue;
+            const tone=(.35*r+.55*g+.10*b)/152;
+            for(let k=0;k<3;k++)art.data[i+k]=Math.min(255,target[k]*tone);
+        }
+    }
+    c.putImageData(art,0,0);
+    texture.refresh();
+    return key;
+}
+
+export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:number,b:Rect,solid:Solid,edge:StreetEdge|undefined,colour:number) {
     const l=x-w/2,r=x+w/2,t=y-h/2,f=y+h/2;
     const west=edge==='west',east=edge==='east',north=edge==='north';
     const side=west||east;
@@ -84,9 +113,28 @@ export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:n
             wall(l,f,gateX-22,f); wall(gateX+22,f,r,f);
         }
     }
-    scene.add.image(b.x,door,'seaside-cottage').setOrigin(.5,.94)
-        .setDisplaySize(b.w*1.12,b.w*.97/STREET_DEPTH).setDepth(10+door/1000)
-        .setTint([0xffffff,0xe7eccf,0xe6e9f5][(seed>>>0)%3]).setName(id+'-cottage-sprite').setData('houseId',id);
+    const artW=b.w*1.12, artH=b.w*.97/STREET_DEPTH;
+    // A narrow return plane adds depth without rotating the map or changing
+    // the cottage footprint. The painted face covers the return's near seam.
+    const returnView=scene.add.graphics().setName(id+'-cottage-return').setDepth(10+door/1000-.0001).setData('houseId',id);
+    const edgeX=b.x+artW*.397, outer=edgeX+artW*.065;
+    const floor=door-artH*.006, eaves=door-artH*.357, lift=artH*.063;
+    const shadedRoof=(((colour>>16)&255)*.62<<16) | (((colour>>8)&255)*.62<<8) | ((colour&255)*.62);
+    for(const [points,paint] of [
+        [[edgeX,eaves,outer,eaves-lift,outer,floor-lift,edgeX,floor],0xb28e5f],
+        [[edgeX-artW*.025,eaves-artH*.02,outer+artW*.02,eaves-lift,outer-artW*.17,eaves-artH*.34,edgeX-artW*.15,eaves-artH*.37],shadedRoof]
+    ] as const) {
+        returnView.fillStyle(paint).lineStyle(Math.max(1,artW*.012),0x483338).beginPath().moveTo(points[0],points[1]);
+        for(let i=2;i<points.length;i+=2)returnView.lineTo(points[i],points[i+1]);
+        returnView.closePath().fillPath().strokePath();
+    }
+    for(const fraction of [.28,.54,.79]) {
+        const y=eaves+(floor-eaves)*fraction;
+        returnView.lineStyle(Math.max(1,artW*.006),0x745738,.7).lineBetween(edgeX,y,outer,y-lift);
+    }
+    scene.add.image(b.x,door,cottagePaintTexture(scene,colour)).setOrigin(.5,.94)
+        .setDisplaySize(artW,artH).setDepth(10+door/1000)
+        .setName(id+'-cottage-sprite').setData('houseId',id);
     return b;
 }
 

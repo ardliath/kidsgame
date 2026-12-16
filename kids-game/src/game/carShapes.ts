@@ -172,3 +172,40 @@ function mixerShapes (scene: Scene, colour: number, dark: number): Phaser.GameOb
         scene.add.rectangle(0, 60, 14, 14, dark)
     ];
 }
+
+// Street-only underbody. Reuse the model's silhouette and colour instead of
+// replacing the fleet. Its drop is toward the viewer regardless of heading.
+export function streetCarShapes(scene:Scene,model:string,colour:number,heading=0):Phaser.GameObjects.GameObject[] {
+    const art=buildCarShapes(scene,model,colour);
+    const top=art[0];
+    if (!(top instanceof Phaser.GameObjects.Image) || top.name!=='comic-vehicle') return art;
+    const key=top.texture.key+'-street-side';
+    if(!scene.textures.exists(key)) {
+        const source=top.texture.getSourceImage() as HTMLCanvasElement;
+        const texture=scene.textures.createCanvas(key,source.width,source.height);
+        if(!texture)return art;
+        const c=texture.getContext();
+        c.drawImage(source,0,0);
+        const paint=[(colour>>16)&255,(colour>>8)&255,colour&255].map(channel=>Math.round(22+channel*.49));
+        c.globalCompositeOperation='source-in';
+        c.fillStyle='rgb('+paint.join(',')+')';
+        c.fillRect(0,0,source.width,source.height);
+        c.globalCompositeOperation='source-over';
+        texture.refresh();
+    }
+    const side=scene.add.image(0,0,key).setOrigin(top.originX,top.originY)
+        .setScale(top.scaleX,top.scaleY).setName('comic-vehicle-side-lip');
+    positionStreetSide(side,heading);
+    return [side,...art];
+}
+
+function positionStreetSide(side:Phaser.GameObjects.Image,heading:number) {
+    const drop=side.displayHeight*.065;
+    side.setPosition(Math.sin(heading)*drop,Math.cos(heading)*drop);
+}
+
+export function faceStreetVehicle(container:Phaser.GameObjects.Container,heading:number) {
+    container.rotation=heading;
+    const side=container.getByName('comic-vehicle-side-lip') as Phaser.GameObjects.Image|null;
+    if(side)positionStreetSide(side,heading);
+}
