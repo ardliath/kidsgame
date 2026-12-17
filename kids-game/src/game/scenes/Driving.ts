@@ -1842,7 +1842,7 @@ export class Driving extends Scene
         }
         else if (target.kind === 'visit')
         {
-            this.scene.launch('Interior', { houseId: target.house.id, colour: target.house.colour });
+            this.scene.launch('Interior', { houseId: target.house.id, colour: target.house.colour, style: target.house.style });
         }
         else if (target.house.shopType === 'treat')
         {

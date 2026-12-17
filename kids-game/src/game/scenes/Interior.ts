@@ -3,6 +3,7 @@ import { Scene } from 'phaser';
 import { drawIndoorResident, applianceShell, indoorPaper, portraitWindow, roomFinish } from '../seasideIndoorArt';
 import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { HOUSE_STYLE_NAMES, type HouseStyle } from '../houseStyles';
 import { RecipeDef } from '../recipes';
 import { InteriorPerson, InteriorSpec, loadInteriors, loadPlayerName, saveInterior, saveVisitedHouse } from '../storage';
 
@@ -31,6 +32,8 @@ export class Interior extends Scene
     houseColour = 0xe53935;
     spec: InteriorSpec;
     floorIndex = 0;
+    houseStyle: HouseStyle = 'cottage';
+    get floorCount () { return this.houseStyle === 'bungalow' ? 1 : this.houseStyle === 'townhouse' ? 3 : 2; }
 
     floorLayer: Phaser.GameObjects.Container;
     player: Phaser.GameObjects.Container;
@@ -47,10 +50,11 @@ export class Interior extends Scene
         super('Interior');
     }
 
-    init (data: { houseId: string; colour: number })
+    init (data: { houseId: string; colour: number; style?: HouseStyle })
     {
         this.houseId = data.houseId;
         this.houseColour = data.colour;
+        this.houseStyle = data.style && Object.prototype.hasOwnProperty.call(HOUSE_STYLE_NAMES, data.style) ? data.style : 'cottage';
     }
 
     create ()
@@ -114,25 +118,44 @@ export class Interior extends Scene
 
     roomsForFloor (floor: number): Room[]
     {
-        if (floor === 0)
+        const [first, second] = this.spec.ground;
+        const [upperFirst, upperSecond] = this.spec.upstairs;
+        const plan = (types: string[], dividers: number[]): Room[] => {
+            const walls = [24, ...dividers, 1256];
+            return types.map((type, i) => ({ type, x0: walls[i], x1: walls[i + 1] }));
+        };
+        if (this.houseStyle === 'bungalow')
+            return plan(['hall', 'living', 'kitchen', 'bedroom', 'bathroom'], [206, 496, 766, 1036]);
+        if (this.houseStyle === 'townhouse')
         {
-            return [
-                { x0: 24, x1: 250, type: 'hall' },
-                { x0: 250, x1: 640, type: this.spec.ground[0] },
-                { x0: 640, x1: 1030, type: this.spec.ground[1] },
-                { x0: 1030, x1: 1256, type: 'stairs' }
-            ];
+            if (floor === 0) return plan(['hall', 'kitchen', 'stairs'], [265, 1030]);
+            if (floor === 1) return plan(['living', 'bathroom', 'landing'], [645, 1030]);
+            return plan(['bedroom', 'landing'], [1030]);
         }
+        if (this.houseStyle === 'villa')
+        {
+            if (floor === 0) return plan(['hall', 'living', 'kitchen', 'stairs'], [228, 715, 1030]);
+            return plan(['bathroom', 'bedroom', 'landing'], [350, 1030]);
+        }
+        if (this.houseStyle === 'farmhouse')
+        {
+            if (floor === 0) return plan(['hall', 'kitchen', 'living', 'stairs'], [220, 705, 1030]);
+            return plan(['bedroom', 'bathroom', 'landing'], [635, 1030]);
+        }
+        return floor === 0
+            ? plan(['hall', first, second, 'stairs'], [250, 640, 1030])
+            : plan([upperFirst, upperSecond, 'landing'], [510, 1030]);
+    }
 
-        return [
-            { x0: 24, x1: 510, type: this.spec.upstairs[0] },
-            { x0: 510, x1: 1030, type: this.spec.upstairs[1] },
-            { x0: 1030, x1: 1256, type: 'landing' }
-        ];
+    residentsOnFloor (floor: number): InteriorPerson[]
+    {
+        if (this.houseStyle !== 'bungalow') return this.spec.people.filter(p => p.floor === floor);
+        return this.spec.people.map(p => p.floor === 0 ? p : { ...p, floor: 0, x: 835 + p.x % 155 });
     }
 
     showFloor (floor: number)
     {
+        if (floor < 0 || floor >= this.floorCount) return;
         this.floorIndex = floor;
         this.floorLayer?.destroy(true);
         this.floorLayer = this.add.container(0, 0);
@@ -166,18 +189,11 @@ export class Interior extends Scene
         //  Wooden floor line
         layer.add(this.add.rectangle(GAME_WIDTH / 2, FLOOR_Y + 6, GAME_WIDTH - 48, 14, 0x8d6e63));
 
-        if (floor === 0)
-        {
-            this.drawFrontDoor();
-            this.drawStairs(true);
-        }
-        else
-        {
-            this.drawStairs(false);
-        }
+        if (floor === 0) this.drawFrontDoor();
+        const canGoUp = floor + 1 < this.floorCount;
+        if (canGoUp || floor > 0) this.drawStairs(canGoUp, floor > 0);
 
-        //  Residents of this floor
-        for (const person of this.spec.people.filter(p => p.floor === floor))
+        for (const person of this.residentsOnFloor(floor))
         {
             this.drawPerson(person);
         }
@@ -205,9 +221,9 @@ export class Interior extends Scene
         switch (room.type)
         {
             case 'kitchen': this.drawKitchen(room); break;
-            case 'living': this.drawLiving(room); break;
-            case 'bedroom': this.drawBedroom(room); break;
-            case 'bathroom': this.drawBathroom(room); break;
+            case 'living': this.fitFurniture(room, 390, r => this.drawLiving(r)); break;
+            case 'bedroom': this.fitFurniture(room, 450, r => this.drawBedroom(r)); break;
+            case 'bathroom': this.fitFurniture(room, 390, r => this.drawBathroom(r)); break;
             case 'hall': this.drawHall(room); break;
             case 'landing':
                 this.drawPicture((room.x0 + room.x1) / 2 - 60, 400);
@@ -218,10 +234,34 @@ export class Interior extends Scene
 
     //  ---- Furniture, all standing on FLOOR_Y ----
 
+    // Draw compact rooms at normal furniture sizes, then fit only the artwork.
+    // Kitchen and its interactive cooker are never scaled.
+    fitFurniture (room: Room, minWidth: number, draw: (r: Room) => void)
+    {
+        const width = room.x1 - room.x0;
+        if (width >= minWidth) { draw(room); return; }
+        const cx = (room.x0 + room.x1) / 2;
+        const layer = this.floorLayer;
+        const first = layer.length;
+        draw({ ...room, x0: cx - minWidth / 2, x1: cx + minWidth / 2 });
+        const art = layer.list.slice(first);
+        const scale = width / minWidth;
+        const group = this.add.container(cx, FLOOR_Y);
+        for (const item of art)
+        {
+            const piece = item as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+            piece.setPosition(piece.x - cx, piece.y - FLOOR_Y);
+            group.add(piece);
+        }
+        group.setScale(scale, Math.max(0.8, scale));
+        layer.add(group);
+    }
+
     drawKitchen (room: Room)
     {
         const layer = this.floorLayer;
-        const left = room.x0 + 20;
+        const compact = room.x1 - room.x0 < 300;
+        const left = room.x0 + (compact ? 5 : 20);
 
         //  Fridge
         layer.add(applianceShell(this, left + 50, FLOOR_Y - 95, 90, 190, 0xb7c9ae, 'comic-home-fridge'));
@@ -243,11 +283,11 @@ export class Interior extends Scene
         const counterX = cookerX + 45 + ((room.x1 - 20) - (cookerX + 45)) / 2;
         const counterW = (room.x1 - 20) - (cookerX + 45);
 
-        if (counterW > 60)
+        if (counterW > 48)
         {
             layer.add(this.add.rectangle(counterX, FLOOR_Y - 55, counterW, 110, 0xa1887f).setStrokeStyle(4, 0x795548));
             layer.add(this.add.rectangle(counterX, FLOOR_Y - 112, counterW + 10, 12, 0xd7ccc8));
-            layer.add(this.add.rectangle(counterX, FLOOR_Y - 112, 60, 8, 0x90a4ae));
+            layer.add(this.add.rectangle(counterX, FLOOR_Y - 112, Math.min(60, counterW - 9), 8, 0x90a4ae));
             layer.add(this.add.rectangle(counterX - 18, FLOOR_Y - 132, 6, 32, 0x90a4ae));
             layer.add(this.add.rectangle(counterX - 8, FLOOR_Y - 146, 26, 6, 0x90a4ae));
         }
@@ -285,7 +325,7 @@ export class Interior extends Scene
         const food = recipe.name.toLowerCase();
         const text = name.length > 0 ? `Thank you ${name} for the ${food}!` : `Thank you for the ${food}!`;
 
-        for (const person of this.spec.people)
+        for (const person of this.residentsOnFloor(this.floorIndex))
         {
             if (person.floor === this.floorIndex && person.x >= kitchen.x0 && person.x <= kitchen.x1)
             {
@@ -345,11 +385,15 @@ export class Interior extends Scene
 
         //  Bed
         const layer = this.floorLayer;
-        layer.add(applianceShell(this, cx - 60, FLOOR_Y - 35, 230, 46, 0xb18564, 'comic-home-bed'));
-        layer.add(this.add.rectangle(cx - 60, FLOOR_Y - 66, 230, 26, 0xeceff1));
-        layer.add(this.add.rectangle(cx - 145, FLOOR_Y - 74, 44, 20, 0xfff9c4));
-        layer.add(this.add.rectangle(cx - 172, FLOOR_Y - 70, 14, 130, 0x5d4037));
-        layer.add(this.add.rectangle(cx - 20, FLOOR_Y - 62, 140, 22, this.houseColour));
+        layer.add(this.add.ellipse(cx - 60, FLOOR_Y - 2, 236, 18, 0x322525, 0.22));
+        for (const dx of [-161, 45])
+            layer.add(this.add.rectangle(cx + dx, FLOOR_Y - 14, 14, 28, 0x573b32));
+        layer.add(applianceShell(this, cx - 170, FLOOR_Y - 69, 25, 127, 0x935f45, 'comic-home-headboard'));
+        layer.add(applianceShell(this, cx - 60, FLOOR_Y - 31, 230, 35, 0xb18564, 'comic-home-bed'));
+        layer.add(applianceShell(this, cx - 60, FLOOR_Y - 56, 218, 31, 0xfff6df, 'comic-home-mattress'));
+        layer.add(applianceShell(this, cx - 136, FLOOR_Y - 74, 58, 24, 0xffeed0, 'comic-home-pillow'));
+        layer.add(applianceShell(this, cx - 30, FLOOR_Y - 55, 145, 32, this.houseColour, 'comic-home-quilt'));
+        for (const dx of [-68, -32, 4]) layer.add(this.add.rectangle(cx + dx, FLOOR_Y - 56, 2, 20, 0xffffff, 0.36));
 
         if (variant === 0)
         {
@@ -401,10 +445,19 @@ export class Interior extends Scene
         const layer = this.floorLayer;
         const dark = Phaser.Display.Color.IntegerToColor(this.houseColour).darken(25).color;
 
-        layer.add(applianceShell(this, x, FLOOR_Y - 40, 210, 60, this.houseColour, 'comic-home-sofa'));
-        layer.add(this.add.rectangle(x, FLOOR_Y - 82, 210, 26, this.houseColour).setStrokeStyle(4, dark));
-        layer.add(this.add.rectangle(x - 55, FLOOR_Y - 52, 90, 24, dark));
-        layer.add(this.add.rectangle(x + 55, FLOOR_Y - 52, 90, 24, dark));
+        const light = Phaser.Display.Color.IntegerToColor(this.houseColour).brighten(20).color;
+        layer.add(this.add.ellipse(x, FLOOR_Y - 3, 224, 22, 0x322525, 0.23));
+        for (const dx of [-82, 82])
+            layer.add(this.add.rectangle(x + dx, FLOOR_Y - 10, 17, 20, 0x573b32));
+        layer.add(applianceShell(this, x, FLOOR_Y - 71, 204, 91, this.houseColour, 'comic-home-sofa-back'));
+        layer.add(applianceShell(this, x, FLOOR_Y - 34, 214, 41, dark, 'comic-home-sofa-base'));
+        for (const dx of [-42, 42])
+        {
+            layer.add(applianceShell(this, x + dx, FLOOR_Y - 44, 82, 27, light, 'comic-home-seat'));
+            layer.add(this.add.ellipse(x + dx * 2, FLOOR_Y - 83, 32, 33, 0xf6ce80).setStrokeStyle(3, 0x765647));
+        }
+        for (const dx of [-101, 101])
+            layer.add(applianceShell(this, x + dx, FLOOR_Y - 52, 29, 67, this.houseColour, 'comic-home-sofa-arm'));
     }
 
     drawTv (x: number)
@@ -492,7 +545,7 @@ export class Interior extends Scene
         zone.on('pointerdown', () => this.leave());
     }
 
-    drawStairs (goingUp: boolean)
+    drawStairs (canGoUp: boolean, canGoDown: boolean)
     {
         const layer = this.floorLayer;
 
@@ -502,16 +555,20 @@ export class Interior extends Scene
             layer.add(this.add.rectangle(1052 + i * 34, FLOOR_Y - stepHeight / 2, 34, stepHeight, 0x8d6e63).setStrokeStyle(3, 0x5d4037));
         }
 
-        const arrow = this.add.text(1150, FLOOR_Y - 210, goingUp ? 'UP' : 'DOWN', {
-            fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff', stroke: '#000000', strokeThickness: 5
-        }).setOrigin(0.5);
-        layer.add(arrow);
-
-        this.tweens.add({ targets: arrow, y: arrow.y - 8, duration: 600, yoyo: true, repeat: -1 });
-
-        const zone = this.add.zone(1140, FLOOR_Y - 90, 230, 220).setInteractive();
-        layer.add(zone);
-        zone.on('pointerdown', () => this.showFloor(goingUp ? 1 : 0));
+        const directions = canGoUp && canGoDown
+            ? [{ x: 1088, direction: -1 }, { x: 1192, direction: 1 }]
+            : [{ x: 1140, direction: canGoUp ? 1 : -1 }];
+        for (const { x, direction } of directions)
+        {
+            const arrow = this.add.text(x, FLOOR_Y - 210, direction > 0 ? 'UP' : 'DOWN', {
+                fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff', stroke: '#000000', strokeThickness: 5
+            }).setOrigin(0.5);
+            layer.add(arrow);
+            this.tweens.add({ targets: arrow, y: arrow.y - 8, duration: 600, yoyo: true, repeat: -1 });
+            const zone = this.add.zone(x, FLOOR_Y - 114, directions.length > 1 ? 100 : 220, 250).setInteractive();
+            layer.add(zone);
+            zone.on('pointerdown', () => this.showFloor(this.floorIndex + direction));
+        }
     }
 
     drawPerson (person: InteriorPerson)

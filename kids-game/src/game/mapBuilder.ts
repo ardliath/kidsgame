@@ -186,6 +186,7 @@ export interface PlacedHouse
 
     //  His own home — never a target for the demolish tool
     player?: boolean;
+    style?: HouseStyle;
 }
 
 //  A construction site that hasn't been built on yet
@@ -1050,7 +1051,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
         }
         solid(rect);
 
-        houses.push({ id, x: hx, y: hy, width: hw, height: hh, colour, sign, sells, shopType, player });
+        houses.push({ id, x: hx, y: hy, width: hw, height: hh, colour, sign, sells, shopType, player, style });
     };
 
     for (let r = 0; r < rows; r++)
