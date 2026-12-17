@@ -8,8 +8,14 @@ body {
 #app {
     width: 100%;
     height: 100vh;
+    /* 100vh can include the space covered by visible browser controls. */
+    height: 100dvh;
     overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
+}
+
+#game-container {
+    /* Phaser FIT measures its immediate parent, then centres the canvas. */
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
 }
