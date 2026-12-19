@@ -11,6 +11,7 @@ import { DeliveryBoard } from './scenes/DeliveryBoard';
 import { Driving } from './scenes/Driving';
 import { AUTO, Game, Scale } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './layout';
+import { Hospital } from './scenes/Hospital';
 import { IceCream } from './scenes/IceCream';
 import { Interior } from './scenes/Interior';
 import { MiniMap } from './scenes/MiniMap';
@@ -51,6 +52,7 @@ const config: Phaser.Types.Core.GameConfig = {
         DeliveryBoard,
         CarWash,
         BeachDig,
+        Hospital,
         Chippy,
         Chinese
     ]

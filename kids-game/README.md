@@ -170,3 +170,9 @@ Tunnels are off by default. To preview the old tunnel behaviour, add
 Remove it and reload to return to normal. Existing saved tunnel data isn't
 deleted: with tunnels off, dug grass tiles show as surface road, while other
 dug tiles show the original terrain. Road, bridge and demolition tools remain.
+
+### Home Town Hospital
+
+The hospital is on the north side of Home Town’s upper road. Stop outside or walk up to the **HOSPITAL** sign to enter. The lift has a ground-floor reception and six wards, with two patients per ward. Match a patient’s symbol and name to a pretend medicine on the tray, then tap **Give**. A wrong match has no penalty. The ward buttons show a tick when everyone there feels better; once all twelve are better, reception lets you start a new shift. Exit returns you to the same spot in town.
+
+The hospital works with touch, mouse or keyboard: **0–6** for the lift, **Z/X/C** for the three pretend medicines, **A/D** for the left/right patient and **Esc** to leave. No real medication is named or used.

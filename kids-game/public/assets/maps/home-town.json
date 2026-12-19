@@ -42,6 +42,18 @@
             "sign": "SHOP",
             "sells": [ "bread", "pasta", "apple-juice", "croissant-dough", "rice", "curry" ]
         },
+        {
+            "id": "home-hospital",
+            "type": "house",
+            "col": 5,
+            "row": 2,
+            "w": 2,
+            "h": 1,
+            "colour": "white",
+            "facing": "south",
+            "sign": "HOSPITAL",
+            "shopType": "hospital"
+        },
         { "id": "home-clock-tower", "type": "landmark", "kind": "clock-tower", "col": 5, "row": 0 },
         {
             "id": "home-petrol",

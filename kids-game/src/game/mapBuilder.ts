@@ -1,3 +1,4 @@
+import { drawComicHospital } from './comicHospital';
 import { loadLandscaping } from './landscaping';
 import type { HouseStyle } from './houseStyles';
 import { drawComicStreetShop } from './comicStreetShop';
@@ -125,7 +126,7 @@ export interface MapObject
     //  A signed building with a sells list is a shop. 'grocery' sells
     //  cooking ingredients; 'treat' is an eat-it-now shop like ice cream.
     sells?: string[];
-    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese';
+    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital';
 
     //  The player's own home: painted his car colour, name over the door,
     //  and never demolished.
@@ -182,7 +183,7 @@ export interface PlacedHouse
     colour: number;
     sign?: string;
     sells?: string[];
-    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese';
+    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital';
 
     //  His own home — never a target for the demolish tool
     player?: boolean;
@@ -629,7 +630,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
     //  ---- Data pass: decide what stands where before drawing anything ----
 
-    interface HouseSpec { id: string; col: number; row: number; w: number; h: number; colour?: string; facing?: Edge; sign?: string; sells?: string[]; shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese'; player?: boolean }
+    interface HouseSpec { id: string; col: number; row: number; w: number; h: number; colour?: string; facing?: Edge; sign?: string; sells?: string[]; shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital'; player?: boolean }
 
     //  What a demolished house/landmark used to be — carried on its site so
     //  building there again restores the same shop or landmark rather than
@@ -939,7 +940,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
     //  Shared by plain H tiles, legend characters and map objects.
     //  Every house gets a unique, stable id.
-    const placeHouse = (id: string, col: number, row: number, w: number, h: number, colourName?: string, facing?: Edge, sign?: string, sells?: string[], shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese', player?: boolean, style?: HouseStyle) => {
+    const placeHouse = (id: string, col: number, row: number, w: number, h: number, colourName?: string, facing?: Edge, sign?: string, sells?: string[], shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital', player?: boolean, style?: HouseStyle) => {
 
         if (usedIds.has(id))
         {
@@ -990,7 +991,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             }
         } else {
             let fascia: {x:number;y:number}|null=null;
-            const streetShop = !!sign && shopType !== 'treat' && shopType !== 'petrol';
+            const streetShop = !!sign && shopType !== 'treat' && shopType !== 'petrol' && shopType !== 'hospital';
             const comicIceCream = map.id === 'beach-town' && id === 'ice-cream-shop' && shopType === 'treat' && facing === 'south';
             if (comicIceCream)
             {
@@ -999,6 +1000,11 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
             else if (shopType === 'petrol')
             {
                 drawComicPetrol(scene, hx, hy, hw, hh, facing, sign);
+            }
+            else if (shopType === 'hospital')
+            {
+                drawComicHospital(scene, hx, hy, hw, hh, id);
+                rect.setVisible(false);
             }
             else if(streetShop) {
                 const kind=shopType==='cafe'||shopType==='chippy'||shopType==='chinese'
@@ -1009,7 +1015,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
                 fascia=frontage;
             }
 
-            if (sign && shopType !== 'petrol')
+            if (sign && shopType !== 'petrol' && shopType !== 'hospital')
             {
                 const label=scene.add.text(fascia?.x ?? (hx - (comicIceCream ? 4 : 0)), fascia?.y ?? (hy + (comicIceCream ? 18 : 0)), sign, {
                     fontFamily: 'Arial Black', fontSize: fascia ? 16 : comicIceCream ? 18 : 20, color: comicIceCream ? '#252032' : '#ffffff',
@@ -1017,13 +1023,13 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
                 }).setOrigin(0.5).setData('houseId',id);
                 if(fascia)label.setDepth(10+(hy+hh/2)/1000+.0001).setScale(Math.min(1,(hw-46)/label.width),1);
             }
-            else if (!player && shopType !== 'petrol')
+            else if (!player && shopType !== 'petrol' && shopType !== 'hospital')
             {
                 drawComicHouseRoof(scene, hx, hy, hw, hh, colour);
             }
 
             //  Front door on the facing side
-            if (facing && !comicIceCream && !streetShop && shopType !== 'petrol')
+            if (facing && !comicIceCream && !streetShop && shopType !== 'petrol' && shopType !== 'hospital')
             {
                 const veryDark = Phaser.Display.Color.IntegerToColor(colour).darken(60).color;
 

@@ -1826,7 +1826,7 @@ export class Driving extends Scene
             {
                 if (!walking) consider(house.x, house.y, house.width, house.height, { kind: 'refuel', house });
             }
-            else if (house.shopType === 'chinese' || (house.sells?.length ?? 0) > 0)
+            else if (house.shopType === 'hospital' || house.shopType === 'chinese' || (house.sells?.length ?? 0) > 0)
             {
                 //  The takeaway uses its own menu rather than a stock list
                 consider(house.x, house.y, house.width, house.height, { kind: 'shop', house });
@@ -1943,6 +1943,11 @@ export class Driving extends Scene
                 this.paintActionPlacard(0xfff9c4, 0xf9a825);
                 this.bubbleLabel.setText('FUEL');
             }
+            else if (t.house.shopType === 'hospital')
+            {
+                this.paintActionPlacard(0xf4fff9, 0x237763);
+                this.bubbleLabel.setText('HOSPITAL');
+            }
             else if (t.house.shopType === 'treat')
             {
                 this.paintActionPlacard(0xfce4ec, 0xd81b60);
@@ -2034,6 +2039,10 @@ export class Driving extends Scene
         else if (target.kind === 'visit')
         {
             this.scene.launch('Interior', { houseId: target.house.id, colour: target.house.colour, style: target.house.style });
+        }
+        else if (target.house.shopType === 'hospital')
+        {
+            this.scene.launch('Hospital');
         }
         else if (target.house.shopType === 'treat')
         {
