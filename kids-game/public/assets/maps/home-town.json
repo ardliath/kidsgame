@@ -43,6 +43,19 @@
             "sells": [ "bread", "pasta", "apple-juice", "croissant-dough", "rice", "curry" ]
         },
         {
+            "id": "home-bakery",
+            "type": "house",
+            "col": 7,
+            "row": 4,
+            "w": 2,
+            "h": 1,
+            "colour": "#b95355",
+            "facing": "north",
+            "sign": "BOULANGERIE",
+            "sells": [ "baguette", "pain-au-chocolat", "croissant" ],
+            "shopType": "bakery"
+        },
+        {
             "id": "home-hospital",
             "type": "house",
             "col": 5,

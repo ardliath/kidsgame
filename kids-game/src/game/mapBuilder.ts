@@ -126,7 +126,7 @@ export interface MapObject
     //  A signed building with a sells list is a shop. 'grocery' sells
     //  cooking ingredients; 'treat' is an eat-it-now shop like ice cream.
     sells?: string[];
-    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital';
+    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital' | 'bakery';
 
     //  The player's own home: painted his car colour, name over the door,
     //  and never demolished.
@@ -183,7 +183,7 @@ export interface PlacedHouse
     colour: number;
     sign?: string;
     sells?: string[];
-    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital';
+    shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital' | 'bakery';
 
     //  His own home — never a target for the demolish tool
     player?: boolean;
@@ -630,7 +630,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
     //  ---- Data pass: decide what stands where before drawing anything ----
 
-    interface HouseSpec { id: string; col: number; row: number; w: number; h: number; colour?: string; facing?: Edge; sign?: string; sells?: string[]; shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital'; player?: boolean }
+    interface HouseSpec { id: string; col: number; row: number; w: number; h: number; colour?: string; facing?: Edge; sign?: string; sells?: string[]; shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital' | 'bakery'; player?: boolean }
 
     //  What a demolished house/landmark used to be — carried on its site so
     //  building there again restores the same shop or landmark rather than
@@ -940,7 +940,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
     //  Shared by plain H tiles, legend characters and map objects.
     //  Every house gets a unique, stable id.
-    const placeHouse = (id: string, col: number, row: number, w: number, h: number, colourName?: string, facing?: Edge, sign?: string, sells?: string[], shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital', player?: boolean, style?: HouseStyle) => {
+    const placeHouse = (id: string, col: number, row: number, w: number, h: number, colourName?: string, facing?: Edge, sign?: string, sells?: string[], shopType?: 'grocery' | 'treat' | 'cafe' | 'petrol' | 'chippy' | 'chinese' | 'hospital' | 'bakery', player?: boolean, style?: HouseStyle) => {
 
         if (usedIds.has(id))
         {
@@ -1007,7 +1007,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
                 rect.setVisible(false);
             }
             else if(streetShop) {
-                const kind=shopType==='cafe'||shopType==='chippy'||shopType==='chinese'
+                const kind=shopType==='cafe'||shopType==='chippy'||shopType==='chinese'||shopType==='bakery'
                     ? shopType : sells?.length || shopType==='grocery' ? 'grocery' : 'shop';
                 const frontage=drawComicStreetShop(scene,hx,hy,hw,hh,kind,facing);
                 frontage.art.setDepth(10+(hy+hh/2)/1000).setData('houseId',id);

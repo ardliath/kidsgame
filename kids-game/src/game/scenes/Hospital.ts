@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { HospitalCare, PATIENTS, PRETEND_MEDICINES, WARD_COUNT, type PretendMedicine } from '../hospitalCare';
 
@@ -6,6 +7,9 @@ const INK = 0x253e4b;
 const GREEN = 0x266c61;
 const MEDICINE_COLOUR: Record<PretendMedicine, number> = { Star: 0xf6d273, Heart: 0xf3a6b3, Moon: 0xbcc7fa };
 const WARD_NAMES = ['Reception', 'Sunflower Ward', 'Robin Ward', 'Seashell Ward', 'Orchard Ward', 'Rainbow Ward', 'Sky Ward'];
+const FLOOR_Y = 704;
+const LEFT_WALL = 405, RIGHT_WALL = 1210, LIFT_X = 438, DESK_X = 976;
+const bedX = (index: number) => index === 0 ? 626 : 1042;
 const WARD_COLOURS = [0xf3e8d2, 0xf8e8af, 0xf3d6c6, 0xd7eef6, 0xe1eed3, 0xf0def1, 0xe1e9fb];
 
 export class Hospital extends Phaser.Scene {
@@ -13,6 +17,10 @@ export class Hospital extends Phaser.Scene {
     private contents?: Phaser.GameObjects.Container;
     private travelling = false;
     private status = '';
+    private walker?: ReturnType<typeof createIndoorWalker>;
+    private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+    private pointerDirections = new Map<number, number>();
+    private destination?: { x: number; arrive?: () => void };
 
     constructor () { super('Hospital'); }
 
@@ -21,10 +29,26 @@ export class Hospital extends Phaser.Scene {
         this.travelling = false;
         this.model.visit(0);
         this.status = '';
+        this.destination = undefined;
+        this.pointerDirections.clear();
+        this.walker = createIndoorWalker(this, LIFT_X, FLOOR_Y, (this.registry.get('carColour') as number) ?? 0xe53935);
+        this.walker.body.setScale(.73);
         this.draw();
+        this.cursors = this.input.keyboard?.createCursorKeys();
         this.input.keyboard?.on('keydown', this.onKey, this);
+        this.input.on('pointerup', this.releasePointer, this);
+        this.input.on('pointerupoutside', this.releasePointer, this);
+        this.input.on('gameout', this.clearDirections, this);
+        this.game.events.on('blur', this.clearDirections, this);
         this.events.once('shutdown', () => {
             this.input.keyboard?.off('keydown', this.onKey, this);
+            this.input.off('pointerup', this.releasePointer, this);
+            this.input.off('pointerupoutside', this.releasePointer, this);
+            this.input.off('gameout', this.clearDirections, this);
+            this.game.events.off('blur', this.clearDirections, this);
+            this.clearDirections();
+            this.destination = undefined;
+            this.walker = undefined;
             this.contents = undefined;
         });
     }
@@ -39,8 +63,42 @@ export class Hospital extends Phaser.Scene {
         if (key === 'c') this.choose('Moon');
         if (key === 'a' || key === 'd') {
             const p = this.model.patientsHere()[key === 'a' ? 0 : 1];
-            if (p) this.give(p.id);
+            if (p) this.goTo(bedX(p.id % 2), () => this.give(p.id));
         }
+    }
+
+    private releasePointer (pointer: Phaser.Input.Pointer) {
+        this.pointerDirections.delete(pointer.id);
+    }
+
+    private clearDirections () {
+        this.pointerDirections.clear();
+    }
+
+    private goTo (x: number, arrive?: () => void) {
+        if (!this.travelling) this.destination = { x, arrive };
+    }
+
+    update (_time: number, delta: number) {
+        const walker = this.walker;
+        if (!walker || this.travelling) return;
+        const directions = [...this.pointerDirections.values()];
+        const left = this.cursors?.left.isDown || directions.includes(-1);
+        const right = this.cursors?.right.isDown || directions.includes(1);
+        if (left || right) this.destination = undefined;
+        const target = this.destination;
+        const dir = target ? Math.sign(target.x - walker.body.x) : Number(!!right) - Number(!!left);
+        if (target && Math.abs(target.x - walker.body.x) <= 2) {
+            walker.body.x = target.x;
+            this.destination = undefined;
+            stepIndoorWalker(walker, 0, delta, LEFT_WALL, RIGHT_WALL);
+            target.arrive?.();
+        } else {
+            const min = target && dir < 0 ? target.x : LEFT_WALL;
+            const max = target && dir > 0 ? target.x : RIGHT_WALL;
+            stepIndoorWalker(walker, dir, Math.min(delta, 70), min, max);
+        }
+        walker.body.setScale(Math.sign(walker.body.scaleX || 1) * .73, .73);
     }
 
     private leave () {
@@ -51,12 +109,19 @@ export class Hospital extends Phaser.Scene {
 
     private ride (floor: number) {
         if (this.travelling || floor === this.model.floor || floor < 0 || floor > WARD_COUNT) return;
+        this.goTo(LIFT_X, () => this.takeLift(floor));
+    }
+
+    private takeLift (floor: number) {
         this.travelling = true;
+        this.clearDirections();
+        this.walker?.body.setVisible(false);
         this.status = 'The lift doors are closing…';
         this.draw();
         this.time.delayedCall(420, () => {
             this.model.visit(floor);
             this.travelling = false;
+            this.walker?.body.setVisible(true);
             this.status = floor === 0 ? 'Lift doors open at Reception.' : `Lift doors open on Floor ${floor}.`;
             this.draw();
         });
@@ -65,7 +130,7 @@ export class Hospital extends Phaser.Scene {
     private choose (medicine: PretendMedicine) {
         if (this.travelling) return;
         this.model.choose(medicine);
-        this.status = `${medicine} chosen. Tap a patient who asks for ${medicine}.`;
+        this.status = `${medicine} chosen. Tap a matching patient to walk over and help.`;
         this.draw();
     }
 
@@ -80,7 +145,7 @@ export class Hospital extends Phaser.Scene {
                     : `${patient.name} needs ${patient.medicine}. Try matching the picture and name.`;
         this.draw();
         if (result === 'helped') {
-            this.sparkles(this.model.patientsHere().indexOf(patient) === 0 ? 600 : 1030, 390);
+            this.sparkles(bedX(id % 2), 390);
         }
     }
 
@@ -158,14 +223,15 @@ export class Hospital extends Phaser.Scene {
                 selected ? 0xf6db85 : 0xf7fbf6, () => this.ride(floor),
                 { disabled: this.travelling, active: selected, size: floor ? 28 : 23 });
         });
-        this.label(177, 733, 'Tap a lift button', 20);
-        this.label(177, 769, 'or press 0–6', 18, '#49646a');
+        this.label(177, 692, 'Walk left or right', 20);
+        this.walkButton(109, -1);
+        this.walkButton(245, 1);
         this.label(379, 167, this.model.complete ? 'All patients feel better!' : WARD_NAMES[this.model.floor], 36, '#253e4b', true)
             .setName('hospital-ward-label');
         const tint = WARD_COLOURS[this.model.floor];
+        this.room(tint);
         if (this.model.floor === 0) {
-            this.box(371, 216, 874, 480, tint);
-            this.greet();
+            this.reception();
         } else {
             this.model.patientsHere().forEach((p, i) => this.patientCard(p.id, i, tint));
         }
@@ -182,43 +248,81 @@ export class Hospital extends Phaser.Scene {
         });
 
         this.box(32, 877, 1213, 56, 0xf5e9b6);
-        this.label(54, 905, this.status || 'Take the lift, match a pretend medicine, and tap a patient to help.',
+        this.label(54, 905, this.status || 'Hold an arrow or tap the floor to walk. Visit the desk or take the lift.',
             22, '#253e4b', true).setName('hospital-status');
     }
 
-    private greet () {
-        if (this.model.complete) {
-            this.label(808, 324, 'Brilliant work, hospital helper!', 41);
-            this.label(808, 396, 'All twelve patients are feeling better.', 29);
-            this.button('hospital-reset', 623, 495, 370, 69, 'Start a new shift', 0xa8dfbf, () => {
-                if (this.travelling) return;
-                this.model.reset();
-                this.status = 'A new shift has started. Choose a ward.';
+    private walkButton (x: number, direction: number) {
+        const y = 775;
+        this.contents!.add(this.add.circle(x, y, 49, GREEN).setStrokeStyle(4, INK));
+        const points = direction < 0 ? [34, 0, 34, 40, 0, 20] : [0, 0, 0, 40, 34, 20];
+        this.contents!.add(this.add.triangle(x, y, points[0], points[1], points[2], points[3], points[4], points[5], 0xffffff));
+        const zone = this.add.zone(x, y, 112, 110).setName(direction < 0 ? 'hospital-walk-left' : 'hospital-walk-right');
+        this.contents!.add(zone);
+        if (!this.travelling) zone.setInteractive().on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            this.destination = undefined;
+            this.pointerDirections.set(pointer.id, direction);
+        });
+    }
+
+    private room (tint: number) {
+        this.box(371, 216, 874, 505, tint);
+        const g = this.add.graphics();
+        this.contents!.add(g);
+        g.fillStyle(0xffffff, .42).fillRect(375, 239, 865, 49);
+        g.fillStyle(0x80919b).fillRect(375, 548, 865, 9);
+        g.fillStyle(0xdbe5e6).fillRect(375, 557, 865, 159);
+        g.lineStyle(2, 0xb7c9c9);
+        for (let x = 395; x < 1240; x += 49) g.lineBetween(x, 557, Math.max(375, Math.min(1240, x + (x - 808) * .13)), 716);
+        for (const y of [585, 624, 672]) g.lineBetween(375, y, 1240, y);
+        this.box(386, 366, 105, 189, 0x657c84);
+        this.box(398, 410, 81, 143, this.travelling ? 0x475b64 : 0xe0efea);
+        this.contents!.add(this.add.rectangle(438, 481, 3, 143, INK));
+        this.label(LIFT_X, 386, this.travelling ? '…' : 'LIFT', 18, '#ffffff');
+        const walkZone = this.add.zone(808, 670, 862, 94).setName('hospital-walk-floor');
+        this.contents!.add(walkZone);
+        if (!this.travelling) walkZone.setInteractive().on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+            this.goTo(Phaser.Math.Clamp(pointer.x, LEFT_WALL, RIGHT_WALL));
+        });
+    }
+
+    private reception () {
+        this.label(808, 268, this.model.complete ? 'Everybody is feeling better!' : 'Welcome to Reception', 32);
+        this.box(546, 392, 228, 146, 0xb4d9d3);
+        this.box(558, 459, 202, 51, 0x7bb1a9);
+        this.label(659, 420, 'Waiting area', 19);
+        this.box(872, 360, 207, 198, 0xcce9dd);
+        this.label(DESK_X, 384, 'RECEPTION', 23);
+        const clerk = this.add.graphics();
+        this.contents!.add(clerk);
+        clerk.fillStyle(0x497d72).fillRoundedRect(DESK_X - 33, 461, 66, 48, 14);
+        clerk.fillStyle(0xb87b55).fillCircle(DESK_X, 441, 26);
+        clerk.fillStyle(0x392e35).fillRoundedRect(DESK_X - 26, 415, 52, 17, 8);
+        clerk.fillStyle(INK).fillCircle(DESK_X - 8, 442, 2.6).fillCircle(DESK_X + 8, 442, 2.6)
+            .lineStyle(3, INK).lineBetween(DESK_X - 5, 454, DESK_X + 5, 454);
+        this.box(855, 490, 241, 67, 0x7bb1a9);
+        this.button(this.model.complete ? 'hospital-reset' : 'hospital-reception-desk', 853, 573, 246, 52,
+            this.model.complete ? 'Start a new shift' : 'Talk to reception', 0xffefc6, () => this.goTo(DESK_X, () => {
+                if (this.model.complete) {
+                    this.model.reset();
+                    this.status = 'A new shift has started. Choose a ward.';
+                } else this.status = 'Hello, helper! Take the lift and match each patient’s pretend medicine.';
                 this.draw();
-            });
-        } else {
-            this.label(808, 306, 'Welcome, hospital helper!', 43);
-            this.label(808, 382, '1. Ride the lift to one of six wards.', 30);
-            this.label(808, 443, '2. Match the medicine pictured by a patient.', 30);
-            this.label(808, 504, '3. Tap Give to help them feel better.', 30);
-            this.label(808, 604, 'All the medicines in this game are pretend.', 24, '#49646a');
-        }
+            }), { disabled: this.travelling, size: 20 });
     }
 
     private patientCard (id: number, index: number, tint: number) {
         const p = PATIENTS[id];
-        const left = 371 + index * 446, centre = left + 212;
+        const centre = bedX(index), left = centre - 156;
         const better = this.model.isBetter(id);
-        this.box(left, 216, 428, 480, tint);
-        this.label(centre, 251, p.name, 32);
-        this.box(left + 61, 291, 307, 223, 0xfffbeb);
-        this.box(left + 77, 313, 275, 188, 0xe8ece3);
-        this.box(left + 125, 319, 177, 91, 0xffffff, 0);
-        // Patient in a bed: faces, blanket and pillow are original simple shapes.
+        this.box(centre - 112, 301, 224, 219, tint);
+        this.label(centre, 320, p.name, 27);
+        this.box(left + 39, 348, 234, 208, 0xe8ece3);
+        this.box(left + 83, 351, 146, 79, 0xffffff, 0);
         const person = this.add.graphics();
         this.contents!.add(person);
         const s = [0xa16647, 0xf0bc92, 0xb77953, 0xf2caa3][id % 4];
-        const headY = 365;
+        const headY = 394;
         person.fillStyle(s).fillCircle(centre, headY, 37);
         person.lineStyle(3, INK).strokeCircle(centre, headY, 37);
         person.fillStyle([0x392e35, 0x59423c, 0x332522, 0x784a3b][id % 4]);
@@ -227,15 +331,15 @@ export class Hospital extends Phaser.Scene {
         person.lineStyle(3, INK);
         if (better) person.beginPath().arc(centre, headY + 6, 12, .22, Math.PI - .22).strokePath();
         else person.lineBetween(centre - 7, headY + 18, centre + 7, headY + 18);
-        this.box(left + 86, 409, 257, 76, better ? 0xb8e4bd : 0xa8cadc, 0);
-        if (better) this.label(centre, 448, 'Feeling better!', 25).setName(`patient-${id}-better`);
+        this.box(left + 42, 436, 228, 85, better ? 0xb8e4bd : 0xa8cadc, 0);
+        if (better) this.label(centre, 476, 'Feeling better!', 23).setName(`patient-${id}-better`);
         else {
-            this.symbol(centre - 82, 550, p.medicine);
-            this.label(centre + 18, 550, `Needs ${p.medicine}`, 23);
+            this.symbol(centre - 58, 474, p.medicine, .69);
+            this.label(centre + 19, 474, `Needs ${p.medicine}`, 20);
         }
-        this.button(`patient-${id}-give`, left + 64, 600, 300, 64,
-            better ? 'Helped ✓' : 'Give pretend medicine', better ? 0xc3e8cc : 0xfff1cb,
-            () => this.give(id), { disabled: better || this.travelling, size: 23 });
+        this.button(`patient-${id}-give`, centre - 122, 568, 244, 55,
+            better ? 'Helped ✓' : 'Walk over & help', better ? 0xc3e8cc : 0xfff1cb,
+            () => this.goTo(centre, () => this.give(id)), { disabled: better || this.travelling, size: 20 });
     }
 
     private sparkles (x: number, y: number) {

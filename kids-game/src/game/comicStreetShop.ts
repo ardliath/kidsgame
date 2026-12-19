@@ -1,12 +1,13 @@
 import { Math as PhaserMath } from 'phaser';
 import type { Scene } from 'phaser';
 
-type ShopKind = 'grocery' | 'cafe' | 'chippy' | 'chinese' | 'shop';
+type ShopKind = 'grocery' | 'cafe' | 'chippy' | 'chinese' | 'bakery' | 'shop';
 const colours: Record<ShopKind, [number, number, number]> = {
     grocery: [0x579489, 0x386c67, 0xcc6052],
     cafe: [0x987160, 0x704e44, 0x518c80],
     chippy: [0x56809c, 0x3e566e, 0x548b9c],
     chinese: [0xaf6559, 0x7e453e, 0xbb5042],
+    bakery: [0xe1aa64, 0x6b414e, 0xb95355],
     shop: [0x7e7e9b, 0x585471, 0x617e73]
 };
 const ink = 0x252032;

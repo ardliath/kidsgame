@@ -1948,6 +1948,11 @@ export class Driving extends Scene
                 this.paintActionPlacard(0xf4fff9, 0x237763);
                 this.bubbleLabel.setText('HOSPITAL');
             }
+            else if (t.house.shopType === 'bakery')
+            {
+                this.paintActionPlacard(0xffe4bc, 0x983d46);
+                this.bubbleLabel.setText('BAKERY');
+            }
             else if (t.house.shopType === 'treat')
             {
                 this.paintActionPlacard(0xfce4ec, 0xd81b60);
@@ -2062,7 +2067,10 @@ export class Driving extends Scene
         }
         else
         {
-            this.scene.launch('Shop', { houseId: target.house.id, colour: target.house.colour, sells: target.house.sells ?? [] });
+            this.scene.launch('Shop', {
+                houseId: target.house.id, colour: target.house.colour, sells: target.house.sells ?? [],
+                bakery: target.house.shopType === 'bakery'
+            });
         }
 
         this.scene.pause('Dashboard');

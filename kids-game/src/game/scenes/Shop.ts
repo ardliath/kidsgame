@@ -16,6 +16,7 @@ export class Shop extends Scene
     houseId = '';
     shopColour = 0xfb8c00;
     sells: string[] = [];
+    private bakery = false;
     config: RecipeConfig;
 
     player: Phaser.GameObjects.Container;
@@ -38,11 +39,12 @@ export class Shop extends Scene
         super('Shop');
     }
 
-    init (data: { houseId: string; colour: number; sells: string[] })
+    init (data: { houseId: string; colour: number; sells: string[]; bakery?: boolean })
     {
         this.houseId = data.houseId;
         this.shopColour = data.colour;
         this.sells = data.sells;
+        this.bakery = data.bakery ?? false;
     }
 
     create ()
@@ -59,7 +61,7 @@ export class Shop extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        const comic = supermarketComic(this);
+        const comic = !this.bakery && supermarketComic(this);
         if (!comic)
         {
             const houseDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
@@ -82,6 +84,7 @@ export class Shop extends Scene
             this.add.rectangle(GAME_WIDTH / 2, FLOOR_Y + 6, GAME_WIDTH - 48, 14, 0x8d6e63);
         }
 
+        if (this.bakery) this.drawBakery();
         this.drawDoor();
         this.drawShelves(comic);
         this.drawCounter();
@@ -95,7 +98,34 @@ export class Shop extends Scene
         this.input.keyboard?.on('keydown-ESC', () => this.leave());
 
         const name = loadPlayerName().trim();
-        this.say(name.length > 0 ? `Hello, ${name}!` : 'Hello!');
+        const greeting = this.bakery ? 'Bonjour' : 'Hello';
+        this.say(name.length > 0 ? `${greeting}, ${name}!` : `${greeting}!`);
+    }
+
+    private drawBakery ()
+    {
+        const ink = 0x57363e;
+        this.add.rectangle(640, 159, 558, 92, 0xb95355).setStrokeStyle(5, ink);
+        this.add.text(640, 157, 'French Bakery', {
+            fontFamily: 'Georgia, serif', fontSize: 52, fontStyle: 'bold', color: '#fff1cd'
+        }).setOrigin(0.5);
+        this.add.rectangle(643, 208, 400, 4, 0xe8b975);
+        this.add.text(640, 226, 'BOULANGERIE', {
+            fontFamily: 'Arial Black', fontSize: 18, color: '#fff1cd'
+        }).setOrigin(0.5);
+
+        this.add.rectangle(555, 483, 665, 225, 0xf5d8aa).setStrokeStyle(5, ink);
+        for (const x of [345, 555, 765])
+        {
+            this.add.rectangle(x, 462, 176, 157, 0xffefd0).setStrokeStyle(3, 0xa27255);
+            this.add.rectangle(x, 516, 181, 11, 0x9e6551).setStrokeStyle(2, ink);
+        }
+        this.add.rectangle(555, 367, 683, 37, 0xb95355).setStrokeStyle(4, ink);
+        for (let i = 0; i < 10; i++)
+        {
+            this.add.rectangle(254 + i * 67, 367, 33, 32, 0xfff1cc);
+        }
+        this.add.rectangle(555, 588, 685, 16, 0x9e6551).setStrokeStyle(3, ink);
     }
 
     drawDoor ()
@@ -138,11 +168,11 @@ export class Shop extends Scene
 
         this.sells.forEach((id, i) => {
 
-            const x = 300 + (i % 4) * 170;
-            const y = shelfYs[Math.floor(i / 4)];
+            const x = this.bakery ? 345 + i * 210 : 300 + (i % 4) * 170;
+            const y = this.bakery ? 490 : shelfYs[Math.floor(i / 4)];
 
             const item = this.add.container(x, y - 34, this.groceryArt(id));
-            item.setScale(1.3);
+            item.setScale(this.bakery ? 1.65 : 1.3);
 
             //  Price tag
             this.add.rectangle(x - 5, y + 26, 70, 31, 0xfff3d8).setStrokeStyle(2, 0x252032);
@@ -151,12 +181,19 @@ export class Shop extends Scene
                 fontFamily: 'Arial Black', fontSize: 22, color: '#5d4037'
             }).setOrigin(0.5);
 
-            const zone = this.add.zone(x, y - 20, 130, 130).setInteractive();
+            if (this.bakery)
+            {
+                this.add.text(x, y + 64, this.config.ingredients[id].name, {
+                    fontFamily: 'Arial, sans-serif', fontStyle: 'bold', fontSize: 22, color: '#57363e'
+                }).setOrigin(0.5);
+            }
+            const zone = this.add.zone(x, this.bakery ? y + 12 : y - 20, this.bakery ? 188 : 130, this.bakery ? 152 : 130)
+                .setName(`stock-${id}`).setInteractive({ useHandCursor: true });
             zone.on('pointerdown', () => this.addToBasket(id, item));
 
         });
 
-        for (const y of (comic ? [] : shelfYs))
+        for (const y of (comic || this.bakery ? [] : shelfYs))
         {
             this.add.rectangle(510, y + 46, 700, 14, 0x8d6e63).setStrokeStyle(3, 0x5d4037);
             this.add.rectangle(200, y + 70, 12, 40, 0x5d4037);
@@ -314,7 +351,8 @@ export class Shop extends Scene
         this.refreshBasket();
 
         const name = loadPlayerName().trim();
-        this.say(name.length > 0 ? `Thank you, ${name}!` : 'Thank you!');
+        const thanks = this.bakery ? 'Merci' : 'Thank you';
+        this.say(name.length > 0 ? `${thanks}, ${name}!` : `${thanks}!`);
 
         //  Coins hop over to the till
         for (let i = 0; i < Math.min(total, 6); i++)

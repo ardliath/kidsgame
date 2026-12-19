@@ -35,10 +35,10 @@ export function createIndoorWalker (scene: Phaser.Scene, x: number, floor: numbe
     return { body, sprite: null, fallbackLegs: [left, right], stride: 0 };
 }
 
-export function stepIndoorWalker (walker: IndoorWalker, direction: number, deltaMs: number)
+export function stepIndoorWalker (walker: IndoorWalker, direction: number, deltaMs: number, minX = 70, maxX = 1210)
 {
     const { body, sprite, fallbackLegs } = walker;
-    const x = Phaser.Math.Clamp(body.x + direction * SPEED * deltaMs / 1000, 70, 1210);
+    const x = Phaser.Math.Clamp(body.x + direction * SPEED * deltaMs / 1000, minX, maxX);
     const distance = Math.abs(x - body.x);
     body.x = x;
 

@@ -5,6 +5,9 @@
         "apple-juice": { "name": "Apple juice", "colour": "#9ccc65", "icon": "carton", "price": 2 },
         "water": { "name": "Water", "colour": "#4fc3f7", "icon": "jug" },
         "croissant-dough": { "name": "Croissant dough", "colour": "#f5deb3", "icon": "dough", "price": 3 },
+        "baguette": { "name": "Baguette", "colour": "#cd873e", "icon": "bread", "price": 2 },
+        "pain-au-chocolat": { "name": "Pain au chocolat", "colour": "#b66b39", "icon": "bread", "price": 3 },
+        "croissant": { "name": "Croissant", "colour": "#e8a254", "icon": "bread", "price": 2 },
         "rice": { "name": "Rice", "colour": "#fafafa", "icon": "rice", "price": 2 },
         "curry": { "name": "Curry", "colour": "#c65102", "icon": "curry", "price": 2 }
     },
