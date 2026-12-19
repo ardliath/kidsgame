@@ -23,6 +23,9 @@ const DIAL_Y = DASH_MID;
 const PEDAL_X = 1080;
 const PEDAL_Y = DASH_MID;
 
+const WALK_BUTTON = { x: 752, y: 53 };
+const FOOT_PAD = { x: 230, y: DASH_MID, step: 84 };
+
 const GEAR_X = 640;
 const GEAR_SLOTS = [
     { y: DASH_MID - 90, value: 2, label: '2' },
@@ -60,6 +63,17 @@ export class Dashboard extends Scene
     cursors: Phaser.Types.Input.Keyboard.CursorKeys | undefined;
     keyThrottle = false;
 
+    private walking = false;
+    private drivingUi: { object: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible; visible: boolean; input?: boolean }[] = [];
+    private walkUi!: Phaser.GameObjects.Container;
+    private walkButton!: Phaser.GameObjects.Container;
+    private walkButtonZone!: Phaser.GameObjects.Zone;
+    private walkButtonLabel!: Phaser.GameObjects.Text;
+    private walkHint!: Phaser.GameObjects.Text;
+    private carArrow!: Phaser.GameObjects.Container;
+    private walkTouches = new Map<number, { pointer: Phaser.Input.Pointer; x: number; y: number }>();
+    private walkButtons: { zone: Phaser.GameObjects.Zone; fill: Phaser.GameObjects.Rectangle; x: number; y: number }[] = [];
+
     constructor ()
     {
         super('Dashboard');
@@ -70,6 +84,9 @@ export class Dashboard extends Scene
         this.wheelPointerId = -1;
         this.pedalPointerId = -1;
         this.wheelRotation = 0;
+        this.walking = false;
+        this.walkTouches.clear();
+        this.walkButtons = [];
 
         this.panelRect = this.add.rectangle(GAME_WIDTH / 2, DASH_MID, GAME_WIDTH, DASH_HEIGHT, 0x263238);
         this.trimRect = this.add.rectangle(GAME_WIDTH / 2, DASH_TOP + 5, GAME_WIDTH, 10, 0x102027);
@@ -102,6 +119,11 @@ export class Dashboard extends Scene
         this.createYardButton();
         this.createDeliveryButton();
         this.createRoadButton();
+        this.drivingUi = this.children.getChildren().map(object => ({
+            object: object as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible,
+            visible: true
+        }));
+        this.createWalkingControls();
 
         this.repaintPanel();
         this.registry.events.on('changedata-carColour', this.repaintPanel, this);
@@ -112,7 +134,18 @@ export class Dashboard extends Scene
 
         this.input.on('pointermove', this.onPointerMove, this);
         this.input.on('pointerup', this.onPointerUp, this);
+        this.input.on('pointerupoutside', this.onPointerUp, this);
         this.input.on('gameout', this.releaseAll, this);
+        this.game.events.on(Phaser.Core.Events.BLUR, this.releaseAll, this);
+        this.input.keyboard?.on('keydown-E', this.onWalkKey, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            this.input.off('pointermove', this.onPointerMove, this);
+            this.input.off('pointerup', this.onPointerUp, this);
+            this.input.off('pointerupoutside', this.onPointerUp, this);
+            this.input.off('gameout', this.releaseAll, this);
+            this.game.events.off(Phaser.Core.Events.BLUR, this.releaseAll, this);
+            this.input.keyboard?.off('keydown-E', this.onWalkKey, this);
+        });
 
         this.cursors = this.input.keyboard?.createCursorKeys();
         this.keyThrottle = false;
@@ -356,6 +389,113 @@ export class Dashboard extends Scene
         });
     }
 
+    private createWalkingControls ()
+    {
+        const background = this.add.rectangle(GAME_WIDTH / 2, DASH_MID, GAME_WIDTH, DASH_HEIGHT, 0x354452)
+            .setStrokeStyle(6, COMIC_INK);
+        const title = this.add.text(650, DASH_MID - 87, 'ON FOOT', {
+            fontFamily: 'Arial Black', fontSize: 38, color: '#fff0cc'
+        }).setOrigin(.5);
+        this.walkHint = this.add.text(650, DASH_MID - 28, 'Use the arrows to walk', {
+            fontFamily: 'Arial, sans-serif', fontSize: 25, color: '#fff0cc',
+            align: 'center', wordWrap: { width: 500 }
+        }).setOrigin(.5);
+        const pointer = this.add.graphics();
+        pointer.fillStyle(0xffd970).fillTriangle(21, 0, -12, -13, -12, 13);
+        pointer.lineStyle(3, COMIC_INK).strokeTriangle(21, 0, -12, -13, -12, 13);
+        this.carArrow = this.add.container(590, DASH_MID + 62, [pointer]);
+        const carText = this.add.text(625, DASH_MID + 62, 'Your car', {
+            fontFamily: 'Arial Black', fontSize: 24, color: '#fff0cc'
+        }).setOrigin(0, .5);
+        const parts: Phaser.GameObjects.GameObject[] = [background, title, this.walkHint, this.carArrow, carText];
+        for (const [x, y, symbol] of [[0, -1, '↑'], [-1, 0, '←'], [1, 0, '→'], [0, 1, '↓']] as const)
+        {
+            const bx = FOOT_PAD.x + x * FOOT_PAD.step;
+            const by = FOOT_PAD.y + y * FOOT_PAD.step;
+            const fill = this.add.rectangle(bx, by, 80, 80, 0xffedce).setStrokeStyle(4, COMIC_INK);
+            const label = this.add.text(bx, by, symbol, {
+                fontFamily: 'Arial Black, sans-serif', fontSize: 50, color: '#252032'
+            }).setOrigin(.5);
+            parts.push(fill, label);
+            const zone = this.add.zone(bx, by, 82, 82).setDepth(600).setInteractive();
+            zone.input!.enabled = false;
+            zone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+                this.walkTouches.set(pointer.id, { pointer, x, y });
+            });
+            zone.on('pointerover', (pointer: Phaser.Input.Pointer) => {
+                if (this.walkTouches.has(pointer.id)) this.walkTouches.set(pointer.id, { pointer, x, y });
+            });
+            this.walkButtons.push({ fill, zone, x, y });
+        }
+        this.walkUi = this.add.container(0, 0, parts).setDepth(500).setVisible(false);
+
+        const badge = this.add.graphics();
+        badge.fillStyle(0x252032).fillRoundedRect(-112, -24, 224, 58, 13);
+        badge.fillStyle(0xffedce).fillRoundedRect(-112, -30, 224, 58, 13);
+        badge.lineStyle(3, COMIC_INK).strokeRoundedRect(-112, -30, 224, 58, 13);
+        this.walkButtonLabel = this.add.text(0, -1, 'GET OUT', {
+            fontFamily: 'Arial Black', fontSize: 24, color: '#252032'
+        }).setOrigin(.5);
+        this.walkButton = this.add.container(WALK_BUTTON.x, WALK_BUTTON.y, [badge, this.walkButtonLabel])
+            .setScale(.66, 1).setDepth(700);
+        this.walkButtonZone = this.add.zone(WALK_BUTTON.x, WALK_BUTTON.y, 152, 64)
+            .setDepth(701).setInteractive().on('pointerdown', () => {
+                (this.scene.get('Driving') as Driving).toggleWalking();
+            });
+    }
+
+    private onWalkKey (event: KeyboardEvent)
+    {
+        if (!event.repeat) (this.scene.get('Driving') as Driving).toggleWalking();
+    }
+
+    setWalking (walking: boolean)
+    {
+        if (this.walking === walking) return;
+        this.releaseControls();
+        this.walking = walking;
+
+        for (const ui of this.drivingUi)
+        {
+            if (walking)
+            {
+                ui.visible = ui.object.visible;
+                ui.input = ui.object.input?.enabled;
+                ui.object.setVisible(false);
+                if (ui.object.input) ui.object.input.enabled = false;
+            }
+            else
+            {
+                ui.object.setVisible(ui.visible);
+                if (ui.object.input && ui.input !== undefined) ui.object.input.enabled = ui.input;
+            }
+        }
+        this.walkUi.setVisible(walking);
+        for (const button of this.walkButtons) button.zone.input!.enabled = walking;
+        this.walkButton.setPosition(walking ? 1040 : WALK_BUTTON.x, walking ? DASH_MID : WALK_BUTTON.y)
+            .setScale(walking ? 1 : .66, 1);
+        this.walkButtonZone.setPosition(this.walkButton.x, this.walkButton.y);
+        this.walkButtonZone.input!.hitArea.setTo(walking ? -36 : 0, 0, walking ? 224 : 152, 64);
+        this.walkButtonLabel.setText(walking ? 'GET BACK IN' : 'GET OUT');
+    }
+
+    walkDirection ()
+    {
+        let x = Number(this.cursors?.right.isDown ?? false) - Number(this.cursors?.left.isDown ?? false);
+        let y = Number(this.cursors?.down.isDown ?? false) - Number(this.cursors?.up.isDown ?? false);
+        for (const [id, direction] of this.walkTouches)
+        {
+            if (!direction.pointer.isDown)
+            {
+                this.walkTouches.delete(id);
+                continue;
+            }
+            x += direction.x;
+            y += direction.y;
+        }
+        return { x: Math.sign(x), y: Math.sign(y) };
+    }
+
     //  Drop the controls so the car isn't stuck accelerating while paused
     releaseControls ()
     {
@@ -462,6 +602,7 @@ export class Dashboard extends Scene
 
     onPointerUp (pointer: Phaser.Input.Pointer)
     {
+        this.walkTouches.delete(pointer.id);
         if (pointer.id === this.wheelPointerId)
         {
             this.wheelPointerId = -1;
@@ -482,6 +623,7 @@ export class Dashboard extends Scene
 
     releaseAll ()
     {
+        this.walkTouches.clear();
         this.wheelPointerId = -1;
         this.releasePedal();
 
@@ -491,6 +633,22 @@ export class Dashboard extends Scene
 
     update (time: number, delta: number)
     {
+        const driving = this.scene.get('Driving') as Driving;
+        if (this.walking)
+        {
+            const direction = this.walkDirection();
+            for (const button of this.walkButtons)
+            {
+                button.fill.setFillStyle(button.x * direction.x + button.y * direction.y > 0 ? 0xffd970 : COMIC_CREAM);
+            }
+            this.carArrow.setRotation(driving.angleToCar);
+            this.walkHint.setText(driving.canGetIn ? 'Your car is close'
+                : driving.canDigHere ? 'Tap DIG SAND to open the Sand Lab'
+                : driving.isSandyBeach ? 'Walk onto the sand to dig' : 'Use the arrows to explore');
+            this.walkButton.setAlpha(driving.canGetIn ? 1 : .75);
+            return;
+        }
+        this.walkButton.setAlpha(1);
         const dt = delta / 1000;
 
         this.updateKeyboard(dt);
@@ -521,7 +679,6 @@ export class Dashboard extends Scene
 
         //  Hide the icon entirely when there's nothing to deliver, and
         //  wiggle it while a job is waiting to be accepted
-        const driving = this.scene.get('Driving') as Driving;
         this.deliveryIcon.setVisible(!!driving?.deliveryJob);
 
         const offered = driving?.deliveryJob?.state === 'offered';

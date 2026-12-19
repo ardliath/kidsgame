@@ -28,6 +28,12 @@ This template has been updated for:
 | `npm run dev-nolog` | Launch a development web server without sending anonymous data (see "About log.js" below) |
 | `npm run build-nolog` | Create a production build in the `dist` folder without sending anonymous data (see "About log.js" below) |
 
+## Walking and the beach
+
+- Stop the car, then tap **GET OUT** (or press **E** on a keyboard). Walk around the current town with the four touch arrows or your keyboard arrows.
+- The dashboard points back to the parked car. Walk close and tap **GET BACK IN** (or press **E**) to drive again.
+- In **Sandy Beach**, get out and walk onto the sand. Tap **DIG SAND** to enter the Sand Lab. Dig holes and channels, pile sand into dams, build castles, and tap **Water** to place a spring. Water pools in low spots and runs to the sea through open channels. Tap the spring again to turn it off, or **Smooth Out** to start over.
+
 ## Writing Code
 
 After cloning the repo, run `npm install` from your project directory. Then, you can start the local development server by running `npm run dev`.

@@ -4,6 +4,7 @@ import { COMIC_ASPHALT } from '../comicRoadPalette';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { streetLife, type StreetActor } from '../streetLife';
+import { createIndoorWalker } from '../indoorWalker';
 import { streetCarShapes, faceStreetVehicle, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
 import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob } from '../deliveries';
@@ -47,6 +48,9 @@ const DIRT_SPECKLE_OFFSETS: { x: number; y: number }[] = [
 //  NPC traffic: a gentle constant speed, and the four directions they can
 //  choose between at each tile centre
 const NPC_SPEED = 80;
+const WALK_SPEED = 166;
+const FOOT_RADIUS = 13;
+const BOARDING_DISTANCE = 108;
 
 const NPC_DIRS: { dx: number; dy: number; heading: number }[] = [
     { dx: 0, dy: -1, heading: 0 },
@@ -82,7 +86,8 @@ type ActionTarget =
     { kind: 'swap'; model: string; x: number; y: number; heading: number; height: number } |
     { kind: 'pickup'; x: number; y: number; height: number } |
     { kind: 'deliver'; x: number; y: number; height: number } |
-    { kind: 'refuel'; house: PlacedHouse };
+    { kind: 'refuel'; house: PlacedHouse } |
+    { kind: 'beach'; x: number; y: number; height: number };
 
 interface DrivingData
 {
@@ -107,6 +112,11 @@ const LAND_MAX_SCROLL = LAND_ITEMS.length * LAND_LIST.row - LAND_LIST.h;
 export class Driving extends Scene
 {
     car: Phaser.GameObjects.Container;
+    private walker: ReturnType<typeof createIndoorWalker> | null = null;
+    private walkerShadow: Phaser.GameObjects.Ellipse | null = null;
+    private carMarker: Phaser.GameObjects.Container | null = null;
+    private solids!: Phaser.Physics.Arcade.StaticGroup;
+    private parkedObstacles!: Phaser.Physics.Arcade.StaticGroup;
     private streetHud!: Phaser.Cameras.Scene2D.Camera;
 
     private screenSpace<T extends Phaser.GameObjects.GameObject>(obj: T): T
@@ -226,6 +236,9 @@ export class Driving extends Scene
         this.speed = this.sceneData.entry?.speed ?? 0;
         this.heading = this.sceneData.entry?.heading ?? 0;
         this.transitioning = false;
+        this.walker = null;
+        this.walkerShadow = null;
+        this.carMarker = null;
 
         this.navTarget = loadNavTarget();
         this.deliveryJob = loadDelivery();
@@ -304,6 +317,7 @@ export class Driving extends Scene
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, worldOnly));
 
         const built = buildMap(this, this.map, this.allMaps);
+        this.solids = built.obstacles;
         this.edgePassages = built.edgePassages;
         this.mapWidth = built.width;
         this.mapHeight = built.height;
@@ -571,7 +585,7 @@ export class Driving extends Scene
 
     toggleRoadMode ()
     {
-        if (this.transitioning)
+        if (this.transitioning || this.walker)
         {
             return;
         }
@@ -1620,19 +1634,183 @@ export class Driving extends Scene
     }
 
 
+    get isWalking ()
+    {
+        return this.walker !== null;
+    }
+
+    get canGetIn ()
+    {
+        return !!this.walker && Phaser.Math.Distance.Between(this.walker.body.x, this.walker.body.y, this.car.x, this.car.y) <= BOARDING_DISTANCE;
+    }
+
+    get angleToCar ()
+    {
+        if (!this.walker) return 0;
+        const { x, y } = this.walker.body;
+        return Math.atan2((this.car.y - y) * STREET_DEPTH, this.car.x - x);
+    }
+
+    get isSandyBeach ()
+    {
+        return this.map?.id === 'beach-town';
+    }
+
+    get canDigHere ()
+    {
+        if (!this.walker || !this.isSandyBeach) return false;
+        const { x, y } = this.walker.body;
+        return this.map.tiles[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === 'S';
+    }
+
+    private canStand (x: number, y: number)
+    {
+        const r = FOOT_RADIUS;
+        if (x - r < 0 || y - r < 0 || x + r > this.mapWidth || y + r > this.mapHeight) return false;
+        if (Math.hypot(x - this.car.x, y - this.car.y) < CAR_RADIUS + r) return false;
+
+        for (const sideX of [x - r, x + r])
+        {
+            for (const sideY of [y - r, y + r])
+            {
+                if (this.map.tiles[Math.floor(sideY / TILE)]?.[Math.floor(sideX / TILE)] === 'W') return false;
+            }
+        }
+
+        for (const group of [this.solids, this.parkedObstacles])
+        {
+            for (const object of group.getChildren())
+            {
+                const body = (object as Phaser.GameObjects.GameObject & { body?: Phaser.Physics.Arcade.StaticBody }).body;
+                if (body?.enable && x + r > body.left && x - r < body.right && y + r > body.top && y - r < body.bottom)
+                {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    toggleWalking ()
+    {
+        if (!this.car || this.transitioning || this.roadMode || !this.scene.isActive('Driving')) return;
+        const dashboard = this.scene.get('Dashboard') as Dashboard;
+        const carBody = this.car.body as Phaser.Physics.Arcade.Body;
+
+        if (this.walker)
+        {
+            if (!this.canGetIn)
+            {
+                this.showToast('Walk back to your car first');
+                return;
+            }
+            this.walker.body.destroy();
+            this.walkerShadow?.destroy();
+            this.carMarker?.destroy();
+            this.walker = null;
+            this.walkerShadow = null;
+            this.carMarker = null;
+            carBody.setImmovable(false);
+            carBody.pushable = true;
+            this.cameras.main.startFollow(this.car, true, 0.08, 0.08);
+            dashboard.setWalking(false);
+        }
+        else
+        {
+            if (Math.abs(this.speed) > 24 || this.isHiddenTunnelAt(this.car.x, this.car.y))
+            {
+                this.showToast('Stop on the surface to get out');
+                return;
+            }
+            let stepOut: { x: number; y: number } | undefined;
+            for (const radius of [60, 78])
+            {
+                for (const offset of [0, Math.PI, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2, Math.PI * 3 / 4, -Math.PI * 3 / 4])
+                {
+                    const angle = this.heading + offset;
+                    const x = this.car.x + Math.cos(angle) * radius;
+                    const y = this.car.y + Math.sin(angle) * radius;
+                    if (this.canStand(x, y))
+                    {
+                        stepOut = { x, y };
+                        break;
+                    }
+                }
+                if (stepOut) break;
+            }
+            if (!stepOut)
+            {
+                this.showToast('Park with a little more space to get out');
+                return;
+            }
+
+            this.speed = 0;
+            this.wasFast = false;
+            carBody.setVelocity(0, 0).setImmovable(true);
+            carBody.pushable = false;
+            this.registry.set('speed', 0);
+            this.walkerShadow = this.add.ellipse(stepOut.x, stepOut.y + 3, 40, 18, 0x3b4752, .3).setDepth(3);
+            this.walker = createIndoorWalker(this, stepOut.x, stepOut.y, 0x287c76);
+            this.walker.body.setName('player-on-foot').setScale(.46, .46 / STREET_DEPTH).setDepth(10 + stepOut.y / 1000);
+            const label = this.add.text(0, 0, 'YOUR CAR', {
+                fontFamily: 'Arial Black', fontSize: 19, color: '#252032', backgroundColor: '#ffedce',
+                padding: { x: 12, y: 6 }
+            }).setOrigin(.5);
+            this.carMarker = this.add.container(this.car.x, this.car.y - 70, [label])
+                .setName('parked-car-marker').setDepth(120).setScale(1, 1 / STREET_DEPTH);
+            this.cameras.main.startFollow(this.walker.body, true, 0.12, 0.12);
+            this.compassContainer.setVisible(false);
+            dashboard.setWalking(true);
+        }
+        this.bubbleTarget = null;
+        this.actionBubble.setVisible(false);
+    }
+
+    private updateWalking (delta: number)
+    {
+        const walker = this.walker!;
+        const { x, y } = (this.scene.get('Dashboard') as Dashboard).walkDirection();
+        const length = Math.hypot(x, y) || 1;
+        const step = WALK_SPEED * Math.min(delta / 1000, .045) / length;
+        const body = walker.body;
+        const beforeX = body.x;
+        const beforeY = body.y;
+        if (x && this.canStand(body.x + x * step, body.y)) body.x += x * step;
+        if (y && this.canStand(body.x, body.y + y * step)) body.y += y * step;
+        const distance = Math.hypot(body.x - beforeX, body.y - beforeY);
+        walker.stride = distance ? (walker.stride + distance) % 54 : 0;
+        this.walkerShadow?.setPosition(body.x, body.y + 3);
+        body.setDepth(10 + body.y / 1000);
+        if (walker.sprite)
+        {
+            if (x) walker.sprite.setFlipX(x < 0);
+            const frame = distance ? String(1 + Math.floor(walker.stride * 8 / 54)) : '0';
+            if (walker.sprite.frame.name !== frame) walker.sprite.setFrame(frame);
+        }
+        else if (walker.fallbackLegs)
+        {
+            const swing = Math.sin(walker.stride * Math.PI * 2 / 54) * 14;
+            walker.fallbackLegs[0].x = -8 + swing;
+            walker.fallbackLegs[1].x = 8 - swing;
+        }
+    }
+
     updateActionBubble (time: number)
     {
         const candidates: { distance: number; target: ActionTarget }[] = [];
+        const walking = this.walker?.body;
+        const player = walking ?? this.car;
+        const sand = this.canDigHere;
 
         const consider = (x: number, y: number, w: number, h: number, target: ActionTarget) => {
 
-            const dx = Math.max(Math.abs(this.car.x - x) - w / 2, 0);
-            const dy = Math.max(Math.abs(this.car.y - y) - h / 2, 0);
+            const dx = Math.max(Math.abs(player.x - x) - w / 2, 0);
+            const dy = Math.max(Math.abs(player.y - y) - h / 2, 0);
 
             candidates.push({ distance: Math.hypot(dx, dy), target });
         };
 
-        for (const site of this.sites)
+        for (const site of walking ? [] : this.sites)
         {
             consider(site.x, site.y, site.width, site.height, { kind: 'build', site });
         }
@@ -1646,7 +1824,7 @@ export class Driving extends Scene
             }
             else if (house.shopType === 'petrol')
             {
-                consider(house.x, house.y, house.width, house.height, { kind: 'refuel', house });
+                if (!walking) consider(house.x, house.y, house.width, house.height, { kind: 'refuel', house });
             }
             else if (house.shopType === 'chinese' || (house.sells?.length ?? 0) > 0)
             {
@@ -1655,7 +1833,7 @@ export class Driving extends Scene
             }
         }
 
-        for (const parked of this.parkedFleet)
+        for (const parked of walking ? [] : this.parkedFleet)
         {
             //  Drive up to a vehicle you left out to hop into it
             consider(parked.x, parked.y, 68, 68, { kind: 'swap', model: parked.model, x: parked.x, y: parked.y, heading: parked.heading, height: 68 });
@@ -1670,7 +1848,7 @@ export class Driving extends Scene
         //  building (like the ice cream parlour) has a bigger SHOP/TREAT
         //  hit-box than an undersized fixed one, letting it register as
         //  "closer" and win over PICKUP/DELIVER anywhere near the edges.
-        const job = this.deliveryJob;
+        const job = walking ? null : this.deliveryJob;
         const currentMapId = this.registry.get('mapId') as string;
         let deliveryCandidate: { distance: number; target: ActionTarget } | null = null;
 
@@ -1699,7 +1877,7 @@ export class Driving extends Scene
         }
 
         let best: ActionTarget | null = null;
-        let bestDistance = 120;
+        let bestDistance = walking ? 76 : 120;
 
         if (deliveryCandidate && deliveryCandidate.distance < bestDistance)
         {
@@ -1717,18 +1895,25 @@ export class Driving extends Scene
         }
 
         //  Only offer it when the car has more or less stopped alongside
-        const slow = Math.abs(this.speed) < 60;
+        const slow = walking || Math.abs(this.speed) < 60;
 
-        this.bubbleTarget = slow && !this.transitioning ? best : null;
+        this.bubbleTarget = slow && !this.transitioning
+            ? (sand ? { kind: 'beach', x: player.x, y: player.y, height: 42 } : best)
+            : null;
 
         if (this.bubbleTarget)
         {
             const t = this.bubbleTarget;
             const at = t.kind === 'build' ? t.site
-                : (t.kind === 'swap' || t.kind === 'pickup' || t.kind === 'deliver') ? t
+                : (t.kind === 'swap' || t.kind === 'pickup' || t.kind === 'deliver' || t.kind === 'beach') ? t
                 : t.house;
 
-            if (t.kind === 'build')
+            if (t.kind === 'beach')
+            {
+                this.paintActionPlacard(0xffedce, 0xbd835a);
+                this.bubbleLabel.setText('DIG SAND');
+            }
+            else if (t.kind === 'build')
             {
                 this.paintActionPlacard(0xffeb3b, 0x795548);
                 this.bubbleLabel.setText('BUILD');
@@ -1803,6 +1988,8 @@ export class Driving extends Scene
 
     openAction (target: ActionTarget)
     {
+        if (this.walker && target.kind !== 'beach' && target.kind !== 'visit' && target.kind !== 'shop') return;
+        if (target.kind === 'beach' && !this.walker) return;
         const dashboard = this.scene.get('Dashboard') as Dashboard;
         dashboard.releaseControls();
 
@@ -1836,7 +2023,11 @@ export class Driving extends Scene
             return;
         }
 
-        if (target.kind === 'build')
+        if (target.kind === 'beach')
+        {
+            this.scene.launch('BeachDig');
+        }
+        else if (target.kind === 'build')
         {
             this.scene.launch('Builder', { siteId: target.site.id, restoresSpecialBuilding: target.site.restoresSpecialBuilding });
         }
@@ -2003,6 +2194,7 @@ export class Driving extends Scene
             });
         }
 
+        this.parkedObstacles = group;
         this.physics.add.collider(this.car, group);
     }
 
@@ -2227,13 +2419,19 @@ export class Driving extends Scene
             return;
         }
 
-        this.updateActionBubble(time);
-        this.updateCompass();
-
         const dt = delta / 1000;
-
         this.updateNpcCars(dt);
         for (const actor of this.streetActors) actor.tick(Math.min(dt, .05));
+
+        if (this.walker)
+        {
+            this.updateWalking(delta);
+            this.updateActionBubble(time);
+            return;
+        }
+
+        this.updateActionBubble(time);
+        this.updateCompass();
 
         const steering = (this.registry.get('steering') as number) ?? 0;
         const throttle = (this.registry.get('throttle') as number) ?? 0;

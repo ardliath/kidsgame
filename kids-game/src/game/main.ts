@@ -1,4 +1,5 @@
 import { Boot } from './scenes/Boot';
+import { BeachDig } from './scenes/BeachDig';
 import { Builder } from './scenes/Builder';
 import { Cafe } from './scenes/Cafe';
 import { CarWash } from './scenes/CarWash';
@@ -49,6 +50,7 @@ const config: Phaser.Types.Core.GameConfig = {
         Yard,
         DeliveryBoard,
         CarWash,
+        BeachDig,
         Chippy,
         Chinese
     ]
