@@ -4,6 +4,8 @@ import { Scene } from 'phaser';
 import { DASH_HEIGHT, DASH_TOP, GAME_WIDTH } from '../layout';
 import { playHorn } from '../sfx';
 import { Driving } from './Driving';
+import { callKey } from '../deliveries';
+import { loadDeliveryCallback } from '../storage';
 
 //  Wheel far left and pedal far right for thumbs, gear stick in the middle
 const DASH_MID = DASH_TOP + DASH_HEIGHT / 2;
@@ -52,11 +54,20 @@ export class Dashboard extends Scene
     trimRect: Phaser.GameObjects.Rectangle;
     hubDot: Phaser.GameObjects.Arc;
 
+    private satnavPanel!: Phaser.GameObjects.Container;
+    private satnavArrow!: Phaser.GameObjects.Text;
+    private satnavDestination!: Phaser.GameObjects.Text;
+    private satnavDistance!: Phaser.GameObjects.Text;
     speedNeedle: Phaser.GameObjects.Container;
     fuelNeedle: Phaser.GameObjects.Container;
     tempNeedle: Phaser.GameObjects.Container;
 
     deliveryIcon: Phaser.GameObjects.Container;
+    private deliveryAlert?: Phaser.GameObjects.Text;
+    private observedOffer: object | null = null;
+    private offerElapsed = 0;
+    private deliveryOpening = false;
+    private callbackKey = '';
     deliveryWiggle: Phaser.Tweens.Tween | null = null;
 
     //  Keyboard controls for desktop testing: arrows steer/shift, space accelerates
@@ -85,6 +96,10 @@ export class Dashboard extends Scene
         this.pedalPointerId = -1;
         this.wheelRotation = 0;
         this.walking = false;
+        this.observedOffer = null;
+        this.offerElapsed = 0;
+        this.deliveryOpening = false;
+        this.callbackKey = loadDeliveryCallback();
         this.walkTouches.clear();
         this.walkButtons = [];
 
@@ -117,6 +132,7 @@ export class Dashboard extends Scene
         this.createSettingsCog();
         this.createMapButton();
         this.createYardButton();
+        this.createSatnav();
         this.createDeliveryButton();
         this.createRoadButton();
         this.drivingUi = this.children.getChildren().map(object => ({
@@ -370,10 +386,35 @@ export class Dashboard extends Scene
         this.add.zone(GAME_WIDTH - 230, 50, 90, 90).setInteractive().on('pointerdown', () => this.openYard());
     }
 
+    private createSatnav ()
+    {
+        const backing = this.add.graphics().fillStyle(0x243844).fillRoundedRect(-113, -60, 226, 120, 17)
+            .lineStyle(5, 0x17202d).strokeRoundedRect(-113, -60, 226, 120, 17)
+            .lineStyle(2, 0x82c6cf).strokeRoundedRect(-106, -53, 212, 106, 11);
+        this.satnavArrow = this.add.text(-65, -10, '↑', { fontFamily: 'Arial', fontSize: 65, color: '#ffe29a', fontStyle: 'bold' }).setOrigin(.5);
+        this.satnavDestination = this.add.text(-22, -35, '', { fontFamily: 'Arial', fontSize: 21, color: '#ffffff', fontStyle: 'bold',
+            fixedWidth: 124, maxLines: 2, wordWrap: { width: 124, useAdvancedWrap: true } });
+        this.satnavDistance = this.add.text(-22, 29, '', { fontFamily: 'Arial', fontSize: 17, color: '#94e8e1', fontStyle: 'bold' });
+        this.satnavPanel = this.add.container(843, DASH_TOP + 138, [backing, this.satnavArrow, this.satnavDestination, this.satnavDistance])
+            .setDepth(8).setVisible(false);
+    }
+
+    private updateSatnav (driving: Driving)
+    {
+        const cue = driving?.satnavCue;
+        this.satnavPanel.setVisible(!!cue && !this.walking && !driving.roadMode);
+        if (!cue) return;
+        this.satnavArrow.setText({ left: '↰', right: '↱', straight: '↑', back: '↶', here: '★', unavailable: '?' }[cue.turn]);
+        this.satnavDestination.setText(cue.icon + ' ' + cue.name);
+        this.satnavDistance.setText(cue.turn === 'unavailable' ? 'NO ROAD ROUTE'
+            : cue.turn === 'here' ? cue.phase + ' • HERE' : cue.distance ? cue.distance + ' m · ' + cue.phase : cue.phase + ' · NOW');
+    }
+
     createDeliveryButton ()
     {
         this.deliveryIcon = this.add.container(GAME_WIDTH - 320, 50, [ comicNav(this, 'delivery') ]);
 
+        this.deliveryAlert = this.add.text(GAME_WIDTH - 320, 48, '☎', { fontFamily: 'Arial', fontSize: 34, color: '#213742', backgroundColor: '#fff0cb', padding: {x: 7, y: 0} }).setOrigin(.5);
         this.add.zone(GAME_WIDTH - 320, 50, 90, 90).setInteractive().on('pointerdown', () => this.openDelivery());
     }
 
@@ -537,7 +578,7 @@ export class Dashboard extends Scene
     {
         const driving = this.scene.get('Driving') as Driving;
 
-        if (!driving?.deliveryJob)
+        if (!driving?.deliveryJob || this.deliveryOpening)
         {
             return;
         }
@@ -545,7 +586,8 @@ export class Dashboard extends Scene
         this.releaseControls();
 
         this.scene.pause('Driving');
-        this.scene.launch('DeliveryBoard');
+        this.deliveryOpening = true;
+        this.scene.launch('DeliveryBoard', { callback: loadDeliveryCallback() === callKey(driving.deliveryJob) });
         this.scene.pause();
     }
 
@@ -634,6 +676,7 @@ export class Dashboard extends Scene
     update (time: number, delta: number)
     {
         const driving = this.scene.get('Driving') as Driving;
+        this.updateSatnav(driving);
         if (this.walking)
         {
             const direction = this.walkDirection();
@@ -681,13 +724,33 @@ export class Dashboard extends Scene
         //  wiggle it while a job is waiting to be accepted
         this.deliveryIcon.setVisible(!!driving?.deliveryJob);
 
-        const offered = driving?.deliveryJob?.state === 'offered';
+        const job = driving?.deliveryJob;
+        const offered = job?.state === 'offered';
+        if (this.deliveryOpening && !this.scene.isActive('DeliveryBoard'))
+        {
+            this.deliveryOpening = false;
+            this.callbackKey = loadDeliveryCallback();
+        }
+        const callback = offered && this.callbackKey === callKey(job);
+        this.deliveryAlert?.setVisible(!!offered).setText(callback ? '↶☎' : '☎');
+        if (this.observedOffer !== job)
+        {
+            this.observedOffer = job;
+            this.offerElapsed = 0;
+        }
+        if (offered && !callback && !this.deliveryOpening && !driving.roadMode && !driving.transitioning && Math.abs(driving.speed) < 8 && !this.registry.get('throttle'))
+        {
+            this.offerElapsed += Math.min(delta, 100);
+            if (this.offerElapsed >= 7000) this.openDelivery();
+        }
+        else if (!callback) this.offerElapsed = 0;
 
-        if (offered && !this.deliveryWiggle)
+
+        if (offered && !callback && !this.deliveryWiggle)
         {
             this.deliveryWiggle = this.tweens.add({ targets: this.deliveryIcon, angle: 14, duration: 180, yoyo: true, repeat: -1 });
         }
-        else if (!offered && this.deliveryWiggle)
+        else if ((!offered || callback) && this.deliveryWiggle)
         {
             this.deliveryWiggle.stop();
             this.deliveryIcon.angle = 0;

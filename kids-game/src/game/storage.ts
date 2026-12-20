@@ -899,3 +899,23 @@ export function savePendingSpecialBuilding (pending: boolean)
         //  Ignore: worst case it gets seeded again into a later town too
     }
 }
+
+const DELIVERY_INTRO_KEY = 'kids-game-delivery-intro';
+const DELIVERY_CALL_KEY = 'kids-game-delivery-callback';
+
+export function loadDeliveryIntroSeen (): boolean
+{
+    try { return localStorage.getItem(DELIVERY_INTRO_KEY) === 'yes'; } catch { return false; }
+}
+export function saveDeliveryIntroSeen ()
+{
+    try { localStorage.setItem(DELIVERY_INTRO_KEY, 'yes'); } catch { /* Optional persistence */ }
+}
+export function loadDeliveryCallback (): string
+{
+    try { return localStorage.getItem(DELIVERY_CALL_KEY) ?? ''; } catch { return ''; }
+}
+export function saveDeliveryCallback (key: string)
+{
+    try { localStorage.setItem(DELIVERY_CALL_KEY, key); } catch { /* Optional persistence */ }
+}

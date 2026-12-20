@@ -7,11 +7,12 @@ import { streetLife, type StreetActor } from '../streetLife';
 import { createIndoorWalker } from '../indoorWalker';
 import { streetCarShapes, faceStreetVehicle, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
 import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
-import { DeliveriesConfig, DeliveryJob, generateJob } from '../deliveries';
+import { DeliveriesConfig, DeliveryJob, generateJob, introductoryDelivery } from '../deliveries';
 import { buildMap, CAR_RADIUS, DEFAULT_MAP, Edge, EDGE_ENTRY_INSET, edgeDestination, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
-import { bearingTo, edgeAngle, findNextHop } from '../navigation';
+import { findNextHop } from '../navigation';
+import { guideRoads, type Maneuver } from '../satnav';
 import { initSfx, playBrake, playCrunch, playSplash } from '../sfx';
-import { loadCarStyle, loadCoins, loadCurrentMap, loadDelivery, loadDemolished, loadDirt, loadExtraRoads, loadFleet, loadFuel, loadNavTarget, NavTarget, pantryExists, saveCoins, saveCurrentMap, saveDelivery, saveDemolished, saveDirt, saveExtraExit, saveExtraRoad, saveExtraRoads, saveFleet, saveFuel, saveGeneratedMap, saveNavTarget, savePantry, saveUnlockedTown, SaveData } from '../storage';
+import { loadCarStyle, loadCoins, loadCurrentMap, loadDelivery, loadDeliveryIntroSeen, loadDemolished, loadDirt, loadExtraRoads, loadFleet, loadFuel, loadNavTarget, NavTarget, pantryExists, saveCoins, saveCurrentMap, saveDelivery, saveDemolished, saveDirt, saveExtraExit, saveExtraRoad, saveExtraRoads, saveFleet, saveFuel, saveGeneratedMap, saveNavTarget, savePantry, saveUnlockedTown, SaveData } from '../storage';
 import { Dashboard } from './Dashboard';
 import { tunnelsEnabled } from '../features';
 
@@ -209,9 +210,8 @@ export class Driving extends Scene
     allMaps: Record<string, MapData> = {};
     edgePassages: ReturnType<typeof buildMap>['edgePassages'] = {};
     private lastInterior = { x: 0, y: 0 };
-    compassContainer: Phaser.GameObjects.Container;
-    compassNeedle: Phaser.GameObjects.Container;
-    compassLabel: Phaser.GameObjects.Text;
+    satnavCue: { turn: Maneuver; distance: number; name: string; icon: string; phase: string } | null = null;
+    private nextGuidance = 0;
 
     //  The active delivery job, if any
     deliveryJob: DeliveryJob | null = null;
@@ -245,6 +245,12 @@ export class Driving extends Scene
         this.allMaps = loadActiveMaps(this);
 
         this.ensureDeliveryOffered();
+        // The old compass could clear an active stop before the parcel was
+        // handled. Reattach that missing target without replacing a manual pin.
+        if (!this.navTarget && this.deliveryJob && this.deliveryJob.state !== 'offered')
+        {
+            this.setDeliveryJob(this.deliveryJob);
+        }
 
         //  First boot only — map changes keep whatever the player was doing
         if (this.registry.get('gear') === undefined)
@@ -427,7 +433,8 @@ export class Driving extends Scene
         this.tweens.add({ targets: label, alpha: 0, delay: 1500, duration: 500 });
 
         this.createCoinHud();
-        this.createCompassHud();
+        this.satnavCue = null;
+        this.nextGuidance = 0;
 
         this.createActionBubble();
 
@@ -485,64 +492,44 @@ export class Driving extends Scene
         });
     }
 
-    //  The GPS compass: a fixed dial, top-centre, whose needle rotates to
-    //  point at the current nav target — same-town bearing, or the exit
-    //  direction to head toward if the target's town isn't the current one.
-    //  Hidden whenever there's no active target.
-    createCompassHud ()
+    updateSatnav ()
     {
-        const bg = this.add.circle(0, 0, 34, 0x102027, 0.75);
-        bg.setStrokeStyle(3, 0xffd54f);
-
-        const needle = this.add.rectangle(0, -14, 6, 28, 0xff7043);
-        this.compassNeedle = this.add.container(0, 0, [ needle ]);
-
-        const hub = this.add.circle(0, 0, 6, 0xcfd8dc);
-
-        this.compassLabel = this.add.text(0, 46, '', {
-            fontFamily: 'Arial Black', fontSize: 16, color: '#ffffff',
-            stroke: '#000000', strokeThickness: 4
-        }).setOrigin(0.5);
-
-        this.compassContainer = this.add.container(GAME_WIDTH / 2, 60, [ bg, this.compassNeedle, hub, this.compassLabel ]);
-        this.compassContainer.setScrollFactor(0);
-        this.compassContainer.setDepth(200);
-        this.screenSpace(this.compassContainer);
-        this.compassContainer.setVisible(false);
-    }
-
-    updateCompass ()
-    {
-        if (!this.navTarget)
+        const target = this.navTarget;
+        if (!target || this.walker || this.roadMode)
         {
-            this.compassContainer.setVisible(false);
-
+            this.satnavCue = null;
             return;
         }
-
-        const currentMapId = this.registry.get('mapId') as string;
-
-        if (this.navTarget.mapId === currentMapId)
+        const here = target.mapId === this.map.id;
+        const job = this.deliveryJob;
+        const pickup = job?.state === 'accepted' && target.id === job.pickupId && target.mapId === job.pickupMapId;
+        const dropoff = job?.state === 'carrying' && target.id === job.dropoffId && target.mapId === job.dropoffMapId;
+        // A delivery remains on the satnav until the pickup/drop-off action
+        // itself, not simply passing the building.
+        if (here && !pickup && !dropoff && Math.hypot(this.car.x - target.x, this.car.y - target.y) < 120)
         {
-            const dist = Phaser.Math.Distance.Between(this.car.x, this.car.y, this.navTarget.x, this.navTarget.y);
-
-            if (dist < 120)
-            {
-                this.arriveAtNavTarget();
-
-                return;
-            }
-
-            this.compassNeedle.rotation = bearingTo(this.car.x, this.car.y, this.navTarget.x, this.navTarget.y);
+            this.arriveAtNavTarget();
+            return;
         }
-        else
-        {
-            const hop = findNextHop(currentMapId, this.navTarget.mapId, this.allMaps);
-            this.compassNeedle.rotation = hop !== null ? edgeAngle(hop) : 0;
-        }
-
-        this.compassLabel.setText(this.navTarget.name);
-        this.compassContainer.setVisible(true);
+        if (this.time.now < this.nextGuidance && this.satnavCue) return;
+        this.nextGuidance = this.time.now + 140;
+        const hop = here ? null : findNextHop(this.map.id, target.mapId, this.allMaps);
+        const exit = hop ? this.edgePassages[hop] : null;
+        const building = here && (pickup || dropoff)
+            ? this.houses.find(h => h.id === target.id) ?? this.landmarks.find(l => l.id === target.id)
+            : undefined;
+        const nearDelivery = here && (pickup || dropoff) && Math.hypot(
+            Math.max(0, Math.abs(this.car.x - target.x) - (building?.width ?? 160) / 2),
+            Math.max(0, Math.abs(this.car.y - target.y) - (building?.height ?? 160) / 2)) < 120;
+        const cue = nearDelivery ? { turn: 'here' as const, distance: 0 } : !here && !exit ? { turn: 'unavailable' as const, distance: 0 }
+            : guideRoads(this.map.tiles[0].length, this.map.tiles.length, (x, y) => this.isRoadTile(x, y),
+                { x: this.car.x / TILE, y: this.car.y / TILE }, this.heading,
+                { x: target.x / TILE, y: target.y / TILE }, hop && exit ? { direction: hop, open: exit.open } : undefined);
+        const landmark = /bakery/i.test(target.id) ? '🥐' : /hospital/i.test(target.id) ? '✚' :
+            /clock|tower|windmill|lighthouse|pier/i.test(target.id) ? '◆' : /house|home/i.test(target.id) ? '⌂' : '⚑';
+        this.satnavCue = { ...cue, distance: Math.round(cue.distance * TILE / 10) * 10,
+            name: exit?.target.name ?? target.name, icon: exit ? '⇥' : landmark,
+            phase: pickup ? 'PICKUP' : dropoff ? 'DROP-OFF' : 'SATNAV' };
     }
 
     arriveAtNavTarget ()
@@ -555,6 +542,7 @@ export class Driving extends Scene
     setNavTarget (target: NavTarget)
     {
         this.navTarget = target;
+        this.satnavCue = null;
         saveNavTarget(target);
     }
 
@@ -562,7 +550,7 @@ export class Driving extends Scene
     {
         this.navTarget = null;
         saveNavTarget(null);
-        this.compassContainer.setVisible(false);
+        this.satnavCue = null;
     }
 
     showToast (text: string)
@@ -1492,7 +1480,8 @@ export class Driving extends Scene
         }
 
         const config = this.cache.json.get('deliveries') as DeliveriesConfig | undefined;
-        const job = config ? generateJob(this.allMaps, config.parcels) : null;
+        const intro = loadDeliveryIntroSeen() ? null : introductoryDelivery(this.allMaps);
+        const job = intro ?? (config ? generateJob(this.allMaps, config.parcels) : null);
 
         if (job)
         {
@@ -1518,7 +1507,7 @@ export class Driving extends Scene
         }
 
         this.setDeliveryJob({ ...job, state: 'carrying' });
-        this.showToast(`Picked up the ${this.parcelName(job.parcelId)}!`);
+        this.showToast(`📦 ✓   Picked up the ${this.parcelName(job.parcelId)}!`);
     }
 
     onDeliver ()
@@ -1536,7 +1525,7 @@ export class Driving extends Scene
 
         this.setDeliveryJob(null);
         this.clearNavTarget();
-        this.showToast(`Delivered! +${DELIVERY_REWARD} coins`);
+        this.showToast(`✓ 📦   Delivered! +${DELIVERY_REWARD} coins`);
 
         for (let i = 0; i < 8; i++)
         {
@@ -1759,7 +1748,7 @@ export class Driving extends Scene
             this.carMarker = this.add.container(this.car.x, this.car.y - 70, [label])
                 .setName('parked-car-marker').setDepth(120).setScale(1, 1 / STREET_DEPTH);
             this.cameras.main.startFollow(this.walker.body, true, 0.12, 0.12);
-            this.compassContainer.setVisible(false);
+            this.satnavCue = null;
             dashboard.setWalking(true);
         }
         this.bubbleTarget = null;
@@ -1931,12 +1920,12 @@ export class Driving extends Scene
             else if (t.kind === 'pickup')
             {
                 this.paintActionPlacard(0xffccbc, 0xbf360c);
-                this.bubbleLabel.setText('PICKUP');
+                this.bubbleLabel.setText('📦 PICKUP');
             }
             else if (t.kind === 'deliver')
             {
                 this.paintActionPlacard(0xc5e1a5, 0x33691e);
-                this.bubbleLabel.setText('DELIVER');
+                this.bubbleLabel.setText('✓ DELIVER');
             }
             else if (t.kind === 'refuel')
             {
@@ -2448,7 +2437,7 @@ export class Driving extends Scene
         }
 
         this.updateActionBubble(time);
-        this.updateCompass();
+        this.updateSatnav();
 
         const steering = (this.registry.get('steering') as number) ?? 0;
         const throttle = (this.registry.get('throttle') as number) ?? 0;

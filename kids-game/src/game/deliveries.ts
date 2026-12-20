@@ -140,3 +140,22 @@ export function generateJob (allMaps: Record<string, MapData>, parcels: Parcel[]
         state: 'offered'
     };
 }
+
+// A hand-authored first call teaches the sequence with familiar buildings;
+// later requests keep using the existing cross-town generator.
+export function introductoryDelivery (maps: Record<string, MapData>): DeliveryJob | null
+{
+    const home = maps['home-town'];
+    const baker = home?.objects?.find(obj => obj.id === 'home-bakery');
+    const hospital = home?.objects?.find(obj => obj.id === 'home-hospital');
+    if (!baker || !hospital) return null;
+    const centre = (obj: typeof baker) => [(obj.col + (obj.w ?? 1) / 2) * TILE, (obj.row + (obj.h ?? 1) / 2) * TILE];
+    const [pickupX, pickupY] = centre(baker);
+    const [dropoffX, dropoffY] = centre(hospital);
+    return {
+        parcelId: 'croissants', pickupId: baker.id!, pickupName: 'French Bakery', pickupMapId: home.id, pickupX, pickupY,
+        dropoffId: hospital.id!, dropoffName: 'Hospital', dropoffMapId: home.id, dropoffKind: 'house', dropoffX, dropoffY, state: 'offered'
+    };
+}
+
+export const callKey = (job: DeliveryJob) => [job.pickupMapId, job.pickupId, job.dropoffMapId, job.dropoffId, job.parcelId].join('/');
