@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { HospitalCare, PATIENTS, PRETEND_MEDICINES, WARD_COUNT, type PretendMedicine } from '../hospitalCare';
 
 const INK = 0x253e4b;
@@ -25,6 +25,7 @@ export class Hospital extends Phaser.Scene {
     constructor () { super('Hospital'); }
 
     create () {
+        layoutActivity(this, 0xfaf7ec);
         this.contents = undefined;
         this.travelling = false;
         this.model.visit(0);
@@ -202,8 +203,8 @@ export class Hospital extends Phaser.Scene {
     private draw () {
         this.contents?.destroy(true);
         this.contents = this.add.container(0, 0);
-        this.contents.add(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xfaf7ec).setOrigin(0));
-        this.contents.add(this.add.rectangle(0, 0, GAME_WIDTH, 124, GREEN).setOrigin(0));
+        this.contents.add(stretchActivityBackdrop(this, this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xfaf7ec).setOrigin(0)));
+        this.contents.add(stretchActivityBackdrop(this, this.add.rectangle(0, 0, GAME_WIDTH, 124, GREEN).setOrigin(0)));
         this.label(42, 49, 'Home Town Hospital', 48, '#ffffff', true);
         this.label(45, 101, 'Pretend medicine • Help the town feel better', 24, '#ecfff0', true);
         this.label(985, 61, `${this.model.count} / ${PATIENTS.length} better`, 27, '#ffffff').setName('hospital-score');
@@ -282,7 +283,8 @@ export class Hospital extends Phaser.Scene {
         const walkZone = this.add.zone(808, 670, 862, 94).setName('hospital-walk-floor');
         this.contents!.add(walkZone);
         if (!this.travelling) walkZone.setInteractive().on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-            this.goTo(Phaser.Math.Clamp(pointer.x, LEFT_WALL, RIGHT_WALL));
+            const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+            this.goTo(Phaser.Math.Clamp(point.x, LEFT_WALL, RIGHT_WALL));
         });
     }
 

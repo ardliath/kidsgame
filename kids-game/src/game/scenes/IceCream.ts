@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
 
 const CX = GAME_WIDTH / 2;
@@ -78,6 +78,7 @@ export class IceCream extends Scene
 
     create ()
     {
+        layoutActivity(this, 0x302622);
         this.config = this.cache.json.get('icecream') as IceCreamConfig;
         this.scoops = [];
         this.sprinkles = false;
@@ -90,7 +91,7 @@ export class IceCream extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        this.add.image(CX, GAME_HEIGHT / 2, 'ice-comic-shop').setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+        stretchActivityBackdrop(this, this.add.image(CX, GAME_HEIGHT / 2, 'ice-comic-shop').setDisplaySize(GAME_WIDTH, GAME_HEIGHT), .5);
         this.add.rectangle(CX + 3, 95, 492, 70, 0x3d2925).setAngle(-0.6);
         this.add.rectangle(CX, 90, 492, 70, 0xffefd2).setStrokeStyle(4, 0x302622).setAngle(-0.6);
 

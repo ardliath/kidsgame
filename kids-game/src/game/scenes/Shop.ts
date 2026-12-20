@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { comicGroceryIcon } from '../comicGroceries';
 import { comicShopkeeper } from '../comicShopPeople';
 import { drawFoodIcon, RecipeConfig } from '../recipes';
@@ -49,6 +49,7 @@ export class Shop extends Scene
 
     create ()
     {
+        layoutActivity(this, 0x252032);
         this.config = this.cache.json.get('recipes') as RecipeConfig;
         this.basket = [];
         this.leftPointerId = -1;
@@ -67,7 +68,7 @@ export class Shop extends Scene
             const houseDark = Phaser.Display.Color.IntegerToColor(this.shopColour).darken(35).color;
 
             //  Backdrop and shop shell
-            this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x102027);
+            stretchActivityBackdrop(this, this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x102027), .5);
             this.add.rectangle(GAME_WIDTH / 2, (WALL_TOP + FLOOR_Y) / 2, GAME_WIDTH - 48, FLOOR_Y - WALL_TOP, 0xfff3e0);
             this.add.rectangle(GAME_WIDTH / 2, WALL_TOP - 11, GAME_WIDTH - 8, 22, houseDark);
             this.add.rectangle(GAME_WIDTH / 2, FLOOR_Y + 30, GAME_WIDTH - 8, 60, houseDark);

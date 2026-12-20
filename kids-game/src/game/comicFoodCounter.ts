@@ -65,6 +65,7 @@ export function drawComicFoodCounter (scene: Scene, cafe: boolean)
     }
     tile(9, 749, GAME_WIDTH - 18, 20, accent, 4);
     tile(13, 749, GAME_WIDTH - 26, 4, 0xe6c591);
+    return g;
 }
 
 export function drawCounterChoice(scene:Scene,x:number,y:number,group:string,id:string,colour:number) {

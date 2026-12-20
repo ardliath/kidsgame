@@ -6,7 +6,7 @@ import { Scene } from 'phaser';
 import { streetLife, type StreetActor } from '../streetLife';
 import { createIndoorWalker } from '../indoorWalker';
 import { streetCarShapes, faceStreetVehicle, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
-import { GAME_WIDTH, VIEW_HEIGHT } from '../layout';
+import { GAME_WIDTH, VIEW_HEIGHT, horizontalInset } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob, introductoryDelivery } from '../deliveries';
 import { buildMap, CAR_RADIUS, DEFAULT_MAP, Edge, EDGE_ENTRY_INSET, edgeDestination, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
 import { findNextHop } from '../navigation';
@@ -317,7 +317,7 @@ export class Driving extends Scene
         saveCurrentMap(mapId);
         this.map = this.cache.json.get(mapCacheKey(mapId)) as MapData;
 
-        this.streetHud = this.cameras.add(0,0,GAME_WIDTH,VIEW_HEIGHT).setName('Flat HUD');
+        this.streetHud = this.cameras.add(0,0,this.scale.width,VIEW_HEIGHT).setName('Flat HUD');
         const worldOnly = (obj: Phaser.GameObjects.GameObject) => this.streetHud.ignore(obj);
         this.events.on(Phaser.Scenes.Events.ADDED_TO_SCENE, worldOnly);
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.ADDED_TO_SCENE, worldOnly));
@@ -418,10 +418,15 @@ export class Driving extends Scene
         });
 
         const cam = this.cameras.main;
-        cam.setViewport(0, 0, GAME_WIDTH, VIEW_HEIGHT).setZoom(1,STREET_DEPTH);
+        cam.setViewport(0, 0, this.scale.width, VIEW_HEIGHT).setZoom(1,STREET_DEPTH);
         cam.setBounds(0, 0, built.width, built.height);
         cam.startFollow(this.car, true, 0.08, 0.08);
         cam.fadeIn(200, 16, 32, 39);
+
+        this.scale.on('resize', this.resizeViewport, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            this.scale.off('resize', this.resizeViewport, this);
+        });
 
         //  Town name, fades out after a moment
         const label = this.add.text(20, 64, this.map.name, {
@@ -466,6 +471,19 @@ export class Driving extends Scene
         {
             this.scene.launch('Dashboard');
         }
+
+        const loadingScreen = document.getElementById('loading-screen');
+        if (loadingScreen) this.game.events.once(Phaser.Core.Events.POST_RENDER, () => loadingScreen.remove());
+    }
+
+    private resizeViewport ()
+    {
+        const width = this.scale.width;
+        this.cameras.main.setViewport(0, 0, width, VIEW_HEIGHT);
+        this.streetHud.setViewport(0, 0, width, VIEW_HEIGHT);
+        const inset = horizontalInset(this);
+        this.roadModeLayer?.setX(inset);
+        this.landscapeListCamera?.setPosition(LAND_LIST.x + inset, LAND_LIST.y);
     }
 
     createCoinHud ()
@@ -555,7 +573,7 @@ export class Driving extends Scene
 
     showToast (text: string)
     {
-        const toast = this.add.text(GAME_WIDTH / 2, 110, text, {
+        const toast = this.add.text(this.scale.width / 2, 110, text, {
             fontFamily: 'Arial Black', fontSize: 26, color: '#ffeb3b',
             stroke: '#000000', strokeThickness: 5
         }).setOrigin(0.5).setScrollFactor(0).setDepth(200);
@@ -631,7 +649,7 @@ export class Driving extends Scene
         doneZone.on('pointerdown', () => this.exitRoadMode());
 
         this.buildDone = this.add.container(0, 0, [doneBg, doneText, doneZone]);
-        this.roadModeLayer = this.add.container(0, 0, [ banner, this.buildBanner, this.buildDone ]);
+        this.roadModeLayer = this.add.container(horizontalInset(this), 0, [ banner, this.buildBanner, this.buildDone ]);
         this.roadModeLayer.setScrollFactor(0).setDepth(210);
         this.screenSpace(this.roadModeLayer);
 
@@ -694,7 +712,7 @@ export class Driving extends Scene
         // Keep only this list in it; the panel and controls stay on the HUD.
         this.cameras.main.ignore(list);
         this.streetHud.ignore(list);
-        const camera = this.cameras.add(LAND_LIST.x,LAND_LIST.y,LAND_LIST.w,LAND_LIST.h).setName('Landscape clip');
+        const camera = this.cameras.add(LAND_LIST.x + horizontalInset(this),LAND_LIST.y,LAND_LIST.w,LAND_LIST.h).setName('Landscape clip');
         this.landscapeListCamera = camera;
         this.landscapeListIgnore = obj => { if (obj !== list) camera.ignore(obj); };
         this.children.list.forEach(this.landscapeListIgnore);
@@ -747,7 +765,8 @@ export class Driving extends Scene
         if (!drag || drag.pointerId !== pointer.id) return;
         this.landscapeDrag = null;
         if (drag.moved || Math.abs(pointer.y-drag.y)>7 || this.buildTool !== 'landscaping') return;
-        if (pointer.x<LAND_LIST.x || pointer.x>LAND_LIST.x+LAND_LIST.w || pointer.y<LAND_LIST.y || pointer.y>=LAND_LIST.y+LAND_LIST.h) return;
+        const x = pointer.x - horizontalInset(this);
+        if (x<LAND_LIST.x || x>LAND_LIST.x+LAND_LIST.w || pointer.y<LAND_LIST.y || pointer.y>=LAND_LIST.y+LAND_LIST.h) return;
         const relative = pointer.y-LAND_LIST.y+this.landscapeScroll;
         if (relative%LAND_LIST.row>=LAND_LIST.row-8) return;
         const tool = LAND_ITEMS[Math.floor(relative/LAND_LIST.row)];
@@ -891,7 +910,7 @@ export class Driving extends Scene
         const cx = GAME_WIDTH / 2;
 
         const inRect = (x: number, y: number, w: number, h: number) =>
-            pointer.x >= x - w / 2 && pointer.x <= x + w / 2 && pointer.y >= y - h / 2 && pointer.y <= y + h / 2;
+            pointer.x - horizontalInset(this) >= x - w / 2 && pointer.x - horizontalInset(this) <= x + w / 2 && pointer.y >= y - h / 2 && pointer.y <= y + h / 2;
 
         const gardening = this.buildTool === 'landscaping';
         return inRect(cx, 150, 670, 56)
@@ -1974,7 +1993,7 @@ export class Driving extends Scene
             const camera = this.cameras.main;
             const atScreen = camera.matrixCombined.transformPoint(at.x, at.y - at.height / 2 - 46 + Math.sin(time / 280) * 5);
             const safe = camera.getWorldPoint(
-                Phaser.Math.Clamp(atScreen.x, 96, GAME_WIDTH - 96),
+                Phaser.Math.Clamp(atScreen.x, 96, this.scale.width - 96),
                 Phaser.Math.Clamp(atScreen.y, 124, VIEW_HEIGHT - 50)
             );
             this.actionBubble.setPosition(safe.x, safe.y);

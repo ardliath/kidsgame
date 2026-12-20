@@ -2,7 +2,7 @@ import { drawComicSponge, drawComicWash } from '../comicWash';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { buildCarShapesSide, GROUND_Y } from '../carShapesSide';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { playSplash } from '../sfx';
 import { saveDirt } from '../storage';
 
@@ -46,13 +46,14 @@ export class CarWash extends Scene
 
     create ()
     {
+        layoutActivity(this, 0xdcc5a1);
         this.scrubElapsed = 0;
         this.scrubbing = false;
         this.scrubPointerId = -1;
         this.bubbleCooldown = 0;
         this.speckles = [];
 
-        drawComicWash(this, GAME_WIDTH, GAME_HEIGHT, FLOOR_Y);
+        stretchActivityBackdrop(this, drawComicWash(this, GAME_WIDTH, GAME_HEIGHT, FLOOR_Y));
         this.add.text(CX, 77, 'CAR WASH', {
             fontFamily: 'Arial Black', fontSize: 32, color: '#fff2cc',
             stroke: '#39323d', strokeThickness: 4
@@ -138,8 +139,9 @@ export class CarWash extends Scene
 
     moveSponge (pointer: Phaser.Input.Pointer)
     {
-        const x = Phaser.Math.Clamp(pointer.x, SPONGE_BOUNDS.minX, SPONGE_BOUNDS.maxX);
-        const y = Phaser.Math.Clamp(pointer.y, SPONGE_BOUNDS.minY, SPONGE_BOUNDS.maxY);
+        const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
+        const x = Phaser.Math.Clamp(point.x, SPONGE_BOUNDS.minX, SPONGE_BOUNDS.maxX);
+        const y = Phaser.Math.Clamp(point.y, SPONGE_BOUNDS.minY, SPONGE_BOUNDS.maxY);
 
         this.sponge.setPosition(x, y);
     }

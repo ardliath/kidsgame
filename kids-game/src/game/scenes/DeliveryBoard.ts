@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_WIDTH, layoutActivity, dimActivity } from '../layout';
 import { drawComicHospital } from '../comicHospital';
 import { drawComicStreetShop } from '../comicStreetShop';
 import { drawComicLandmark } from '../comicLandmarks';
@@ -24,6 +24,7 @@ export class DeliveryBoard extends Scene
 
     create (data: { callback?: boolean } = {})
     {
+        layoutActivity(this);
         this.done = false;
         this.timeout = undefined;
         const driving = this.scene.get('Driving') as Driving;
@@ -53,7 +54,7 @@ export class DeliveryBoard extends Scene
         this.timeout?.remove(false);
         this.tweens.killAll();
         this.children.removeAll(true);
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x151326, .73).setInteractive();
+        dimActivity(this, 0x151326, .73);
         this.box(165, 78, 950, 807, 0x2d3251, 39);
         this.action(1050, 143, '×', '', false, () => this.dismiss(), 64);
         const job = this.job;

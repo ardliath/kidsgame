@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { drawIndoorResident, applianceShell, indoorPaper, portraitWindow, roomFinish } from '../seasideIndoorArt';
 import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { HOUSE_STYLE_NAMES, type HouseStyle } from '../houseStyles';
 import { RecipeDef } from '../recipes';
 import { InteriorPerson, InteriorSpec, loadInteriors, loadPlayerName, saveInterior, saveVisitedHouse } from '../storage';
@@ -59,6 +59,7 @@ export class Interior extends Scene
 
     create ()
     {
+        layoutActivity(this, 0x2d4147);
         this.floorIndex = 0;
         this.leftPointerId = -1;
         this.rightPointerId = -1;
@@ -70,7 +71,7 @@ export class Interior extends Scene
         //  Lazily generate the inside of this house, then keep it forever
         this.spec = loadInteriors()[this.houseId] ?? this.generateSpec();
 
-        indoorPaper(this, GAME_WIDTH, GAME_HEIGHT);
+        stretchActivityBackdrop(this, indoorPaper(this, GAME_WIDTH, GAME_HEIGHT));
 
         this.createPlayer();
         this.showFloor(0);

@@ -1,5 +1,5 @@
 import type { Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from './layout';
+import { GAME_HEIGHT, GAME_WIDTH, stretchActivityBackdrop } from './layout';
 
 const key = 'seaside-comic-grocery';
 const ink = '#252032';
@@ -95,6 +95,6 @@ export function supermarketComic (scene: Scene): boolean
         sprite.refresh();
     }
 
-    scene.add.image(0, 0, key).setOrigin(0, 0);
+    stretchActivityBackdrop(scene, scene.add.image(0, 0, key).setOrigin(0, 0));
     return true;
 }

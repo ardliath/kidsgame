@@ -2,7 +2,7 @@ import { drawComicCookingFood } from '../comicCookingFood';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { applianceShell, cookingBackdrop } from '../seasideIndoorArt';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { CookStep, foodColour, RecipeConfig, RecipeDef, recipeSteps } from '../recipes';
 import { loadCompletedRecipes, loadPantry, Pantry, saveCompletedRecipe, savePantry } from '../storage';
 import { Interior } from './Interior';
@@ -74,6 +74,7 @@ export class Cooking extends Scene
 
     create ()
     {
+        layoutActivity(this, 0xffebce);
         this.config = this.cache.json.get('recipes') as RecipeConfig;
         this.recipe = null;
         this.busy = false;
@@ -81,7 +82,7 @@ export class Cooking extends Scene
 
         this.pantry = loadPantry();
 
-        cookingBackdrop(this, GAME_WIDTH, GAME_HEIGHT, COUNTER_Y);
+        stretchActivityBackdrop(this, cookingBackdrop(this, GAME_WIDTH, GAME_HEIGHT, COUNTER_Y));
 
         this.surfaceLayer = this.add.container(0, 0);
         this.stepLayer = this.add.container(0, 0);

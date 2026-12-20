@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { comicShopkeeper } from '../comicShopPeople';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { parseColour } from '../mapBuilder';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
 
@@ -71,6 +71,7 @@ export class Chinese extends Scene
 
     create ()
     {
+        layoutActivity(this, 0xfff1d1);
         this.config = this.cache.json.get('chinese') as ChineseConfig;
         this.rice = 0;
         this.main = null;
@@ -193,6 +194,7 @@ export class Chinese extends Scene
         art.lineStyle(4, ink).lineBetween(0, 750, GAME_WIDTH, 750).lineBetween(0, 773, GAME_WIDTH, 773);
         art.lineStyle(3, 0x244c4d, 0.65);
         for (let x = 0; x < GAME_WIDTH; x += 112) art.lineBetween(x, 779, x, GAME_HEIGHT);
+        stretchActivityBackdrop(this, art);
     }
 
     drawShopkeeper ()

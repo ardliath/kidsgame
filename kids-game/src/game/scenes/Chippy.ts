@@ -3,7 +3,7 @@ import { comicShopkeeper } from '../comicShopPeople';
 import { drawComicFoodCounter, drawCounterChoice } from '../comicFoodCounter';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_WIDTH } from '../layout';
+import { GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { parseColour } from '../mapBuilder';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
 
@@ -69,6 +69,7 @@ export class Chippy extends Scene
 
     create ()
     {
+        layoutActivity(this, 0xeaf1dc);
         this.config = this.cache.json.get('chippy') as ChippyConfig;
         this.chips = 0;
         this.fish = null;
@@ -85,7 +86,7 @@ export class Chippy extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        drawComicFoodCounter(this, false);
+        stretchActivityBackdrop(this, drawComicFoodCounter(this, false));
 
         this.instructionText('Order some fish & chips!');
 

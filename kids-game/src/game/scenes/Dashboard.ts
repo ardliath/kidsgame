@@ -1,7 +1,7 @@
 import { comicNav } from '../comicNav';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { DASH_HEIGHT, DASH_TOP, GAME_WIDTH } from '../layout';
+import { DASH_HEIGHT, DASH_TOP, GAME_WIDTH, horizontalInset } from '../layout';
 import { playHorn } from '../sfx';
 import { Driving } from './Driving';
 import { callKey } from '../deliveries';
@@ -51,6 +51,10 @@ export class Dashboard extends Scene
 
     //  Panel pieces repainted to match the car colour
     panelRect: Phaser.GameObjects.Rectangle;
+    private piping!: Phaser.GameObjects.Graphics;
+    private walkBackground!: Phaser.GameObjects.Rectangle;
+    private walkDetails!: Phaser.GameObjects.Container;
+    private anchored: { object: Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform; x: number; anchor: number }[] = [];
     trimRect: Phaser.GameObjects.Rectangle;
     hubDot: Phaser.GameObjects.Arc;
 
@@ -102,21 +106,17 @@ export class Dashboard extends Scene
         this.callbackKey = loadDeliveryCallback();
         this.walkTouches.clear();
         this.walkButtons = [];
+        this.anchored = [];
 
         this.panelRect = this.add.rectangle(GAME_WIDTH / 2, DASH_MID, GAME_WIDTH, DASH_HEIGHT, 0x263238);
         this.trimRect = this.add.rectangle(GAME_WIDTH / 2, DASH_TOP + 5, GAME_WIDTH, 10, 0x102027);
 
         //  Enamel piping runs along the painted dash, behind the existing controls.
-        const piping = this.add.graphics();
-        piping.lineStyle(3, COMIC_INK);
-        piping.lineBetween(0, DASH_TOP + 11, GAME_WIDTH, DASH_TOP + 11);
-        piping.lineStyle(2, COMIC_CREAM, 0.84);
-        piping.lineBetween(0, DASH_TOP + 15, GAME_WIDTH, DASH_TOP + 15);
-        piping.lineStyle(2, COMIC_INK, 0.62);
-        piping.lineBetween(0, DASH_TOP + DASH_HEIGHT - 12, GAME_WIDTH, DASH_TOP + DASH_HEIGHT - 12);
+        this.piping = this.add.graphics();
 
         //  Dark instrument cluster plate behind the gauges and gear stick
         const cluster = this.add.graphics();
+        this.anchored.push({ object: cluster, x: 0, anchor: .5 });
         cluster.fillStyle(COMIC_INK, 0.3);
         cluster.fillRoundedRect(375, DASH_TOP + 15, 615, DASH_HEIGHT - 30, 24);
         cluster.lineStyle(3, COMIC_INK);
@@ -124,22 +124,31 @@ export class Dashboard extends Scene
         cluster.lineStyle(1, COMIC_CREAM, 0.4);
         cluster.strokeRoundedRect(380, DASH_TOP + 20, 605, DASH_HEIGHT - 40, 19);
 
-        this.createSpeedo();
-        this.createDials();
+        this.anchorControls(.5, () => {
+            this.createSpeedo();
+            this.createDials();
+            this.createGearStick();
+            this.createSatnav();
+        });
         this.createWheel();
-        this.createGearStick();
-        this.createPedal();
-        this.createSettingsCog();
-        this.createMapButton();
-        this.createYardButton();
-        this.createSatnav();
-        this.createDeliveryButton();
-        this.createRoadButton();
+        this.anchorControls(1, () => {
+            this.createPedal();
+            this.createSettingsCog();
+            this.createMapButton();
+            this.createYardButton();
+            this.createDeliveryButton();
+            this.createRoadButton();
+        });
         this.drivingUi = this.children.getChildren().map(object => ({
             object: object as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Visible,
             visible: true
         }));
         this.createWalkingControls();
+        this.layoutControls();
+        this.scale.on('resize', this.layoutControls, this);
+        this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+            this.scale.off('resize', this.layoutControls, this);
+        });
 
         this.repaintPanel();
         this.registry.events.on('changedata-carColour', this.repaintPanel, this);
@@ -165,6 +174,43 @@ export class Dashboard extends Scene
 
         this.cursors = this.input.keyboard?.createCursorKeys();
         this.keyThrottle = false;
+    }
+
+    private anchorControls (anchor: number, create: () => void)
+    {
+        const start = this.children.length;
+        create();
+        for (const child of this.children.getChildren().slice(start))
+        {
+            const object = child as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+            this.anchored.push({ object, x: object.x, anchor });
+        }
+    }
+
+    private layoutControls ()
+    {
+        const width = this.scale.width;
+        const extra = horizontalInset(this) * 2;
+        this.panelRect.setPosition(width / 2, DASH_MID).setDisplaySize(width, DASH_HEIGHT);
+        this.trimRect.setPosition(width / 2, DASH_TOP + 5).setDisplaySize(width, 10);
+        this.piping.clear();
+        this.piping.lineStyle(3, COMIC_INK).lineBetween(0, DASH_TOP + 11, width, DASH_TOP + 11);
+        this.piping.lineStyle(2, COMIC_CREAM, .84).lineBetween(0, DASH_TOP + 15, width, DASH_TOP + 15);
+        this.piping.lineStyle(2, COMIC_INK, .62).lineBetween(0, DASH_TOP + DASH_HEIGHT - 12, width, DASH_TOP + DASH_HEIGHT - 12);
+        for (const { object, x, anchor } of this.anchored) object.x = x + extra * anchor;
+        const clusterRight = 990 + extra / 2;
+        const pedalLeft = PEDAL_X + extra - 80;
+        if (pedalLeft - clusterRight >= 250) this.satnavPanel.setX((clusterRight + pedalLeft) / 2);
+        this.walkBackground.setPosition(width / 2, DASH_MID).setDisplaySize(width, DASH_HEIGHT);
+        this.walkDetails.setX(extra / 2);
+        this.positionWalkButton();
+    }
+
+    private positionWalkButton ()
+    {
+        const extra = horizontalInset(this) * 2;
+        this.walkButton.setPosition((this.walking ? 1040 : WALK_BUTTON.x) + extra, this.walking ? DASH_MID : WALK_BUTTON.y);
+        this.walkButtonZone.setPosition(this.walkButton.x, this.walkButton.y);
     }
 
     createWheel ()
@@ -432,7 +478,7 @@ export class Dashboard extends Scene
 
     private createWalkingControls ()
     {
-        const background = this.add.rectangle(GAME_WIDTH / 2, DASH_MID, GAME_WIDTH, DASH_HEIGHT, 0x354452)
+        this.walkBackground = this.add.rectangle(GAME_WIDTH / 2, DASH_MID, GAME_WIDTH, DASH_HEIGHT, 0x354452)
             .setStrokeStyle(6, COMIC_INK);
         const title = this.add.text(650, DASH_MID - 87, 'ON FOOT', {
             fontFamily: 'Arial Black', fontSize: 38, color: '#fff0cc'
@@ -448,7 +494,8 @@ export class Dashboard extends Scene
         const carText = this.add.text(625, DASH_MID + 62, 'Your car', {
             fontFamily: 'Arial Black', fontSize: 24, color: '#fff0cc'
         }).setOrigin(0, .5);
-        const parts: Phaser.GameObjects.GameObject[] = [background, title, this.walkHint, this.carArrow, carText];
+        this.walkDetails = this.add.container(0, 0, [title, this.walkHint, this.carArrow, carText]);
+        const parts: Phaser.GameObjects.GameObject[] = [this.walkBackground, this.walkDetails];
         for (const [x, y, symbol] of [[0, -1, '↑'], [-1, 0, '←'], [1, 0, '→'], [0, 1, '↓']] as const)
         {
             const bx = FOOT_PAD.x + x * FOOT_PAD.step;
@@ -513,9 +560,8 @@ export class Dashboard extends Scene
         }
         this.walkUi.setVisible(walking);
         for (const button of this.walkButtons) button.zone.input!.enabled = walking;
-        this.walkButton.setPosition(walking ? 1040 : WALK_BUTTON.x, walking ? DASH_MID : WALK_BUTTON.y)
-            .setScale(walking ? 1 : .66, 1);
-        this.walkButtonZone.setPosition(this.walkButton.x, this.walkButton.y);
+        this.positionWalkButton();
+        this.walkButton.setScale(walking ? 1 : .66, 1);
         this.walkButtonZone.input!.hitArea.setTo(walking ? -36 : 0, 0, walking ? 224 : 152, 64);
         this.walkButtonLabel.setText(walking ? 'GET BACK IN' : 'GET OUT');
     }

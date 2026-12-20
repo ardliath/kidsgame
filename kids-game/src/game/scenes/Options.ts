@@ -1,7 +1,7 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { CAR_COLOURS } from '../carShapes';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_WIDTH, layoutActivity, dimActivity } from '../layout';
 import { isMuted, setMuted } from '../sfx';
 import { loadGame, loadPlayerName, saveCarStyle, saveGame, savePlayerName } from '../storage';
 import { Dashboard } from './Dashboard';
@@ -25,8 +25,9 @@ export class Options extends Scene
 
     create ()
     {
+        layoutActivity(this);
         //  Dim the game behind and swallow stray taps
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive();
+        dimActivity(this, 0x000000, .55);
 
         const panel = this.add.graphics();
         panel.fillStyle(0x263238, 1);
@@ -125,8 +126,7 @@ export class Options extends Scene
 
         const parts: Phaser.GameObjects.GameObject[] = [];
 
-        const dim = this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6);
-        dim.setInteractive();
+        const dim = dimActivity(this, 0x000000, .6);
         parts.push(dim);
 
         const panel = this.add.graphics();

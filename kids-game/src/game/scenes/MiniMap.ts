@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, dimActivity } from '../layout';
 import { loadActiveMaps, MapData, TILE } from '../mapBuilder';
 import { listKnownDestinations } from '../navigation';
 import { loadFleet, NavTarget } from '../storage';
@@ -20,8 +20,9 @@ export class MiniMap extends Scene
 
     create ()
     {
+        layoutActivity(this);
         //  Dim the game behind and swallow stray taps
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.6).setInteractive();
+        dimActivity(this, 0x000000, .6);
 
         const maps = loadActiveMaps(this);
 
@@ -211,11 +212,12 @@ export class MiniMap extends Scene
         this.add.zone(VIEW.x + VIEW.w / 2, VIEW.y + VIEW.h / 2, VIEW.w, VIEW.h)
             .setInteractive().on('pointerdown', (pointer: Phaser.Input.Pointer) =>
             {
+                const point = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
                 const hit = markers.map(marker => ({
                     marker, x: world.x + marker.x * zoom, y: world.y + marker.y * zoom
                 })).filter(marker => marker.x >= VIEW.x && marker.x < VIEW.x + VIEW.w
                     && marker.y >= VIEW.y && marker.y < VIEW.y + VIEW.h)
-                    .map(marker => ({ ...marker, distance: Math.hypot(pointer.x - marker.x, pointer.y - marker.y) }))
+                    .map(marker => ({ ...marker, distance: Math.hypot(point.x - marker.x, point.y - marker.y) }))
                     .filter(marker => marker.distance <= (zoom === fit ? 28 : 62))
                     .sort((a, b) => a.distance - b.distance || Number(!!b.marker.delivery) - Number(!!a.marker.delivery))[0];
                 if (hit)

@@ -2,7 +2,7 @@ import { comicShopkeeper } from '../comicShopPeople';
 import { drawComicFoodCounter, drawCounterChoice } from '../comicFoodCounter';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_WIDTH } from '../layout';
+import { GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { parseColour } from '../mapBuilder';
 import { loadCoins, loadPlayerName, saveCoins } from '../storage';
 
@@ -82,6 +82,7 @@ export class Cafe extends Scene
 
     create ()
     {
+        layoutActivity(this, 0xffefcb);
         this.config = this.cache.json.get('coffee') as CoffeeConfig;
         this.shots = 0;
         this.milk = null;
@@ -98,7 +99,7 @@ export class Cafe extends Scene
             this.registry.set('coins', loadCoins());
         }
 
-        drawComicFoodCounter(this, true);
+        stretchActivityBackdrop(this, drawComicFoodCounter(this, true));
 
         this.instructionText('Make a coffee!');
 

@@ -4,7 +4,7 @@ import { cottagePaintTexture, cottageTrimColour } from '../comicStreet';
 import { houseArtHeightFactor, isPaintedHouseStyle, paintedHouseTexture, HOUSE_PLAN_CARDS, HOUSE_STYLE_NAMES, type HouseStyle } from '../houseStyles';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
 import { NAMED_COLOURS } from '../mapBuilder';
 import { loadCoins, saveBuiltHouse, saveCoins } from '../storage';
 import { Driving } from './Driving';
@@ -95,6 +95,7 @@ export class Builder extends Scene
 
     create ()
     {
+        layoutActivity(this, 0x8aa66a);
         this.dirtTiles = [];
         this.allDigRects = [];
         this.digBackground = null;
@@ -116,7 +117,7 @@ export class Builder extends Scene
 
         //  Digging is a top-down look at the plot, so it's grass all the
         //  way to every edge — no sky until we stand the wall up afterwards
-        this.digBackground = drawDigGrass(this,GAME_WIDTH,GAME_HEIGHT);
+        this.digBackground = stretchActivityBackdrop(this, drawDigGrass(this,GAME_WIDTH,GAME_HEIGHT));
 
         this.instruction = this.add.text(CX, 90, 'Dig out the foundations!', {
             fontFamily: 'Arial Black', fontSize: 44, color: '#ffffff',
@@ -245,7 +246,7 @@ export class Builder extends Scene
     //  button) since it's added well after them.
     buildFrontBackdrop ()
     {
-        drawBuilderBackdrop(this,GAME_WIDTH,GAME_HEIGHT,GROUND_Y);
+        stretchActivityBackdrop(this, drawBuilderBackdrop(this,GAME_WIDTH,GAME_HEIGHT,GROUND_Y));
     }
 
     startBricks ()

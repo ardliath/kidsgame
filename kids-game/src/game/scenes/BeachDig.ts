@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { BeachWater, BEACH_COLUMNS, BEACH_ROWS, type SandTool } from '../beachWater';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop, horizontalInset } from '../layout';
 
 const CELL = 68;
 const LEFT = (GAME_WIDTH - BEACH_COLUMNS * CELL) / 2;
@@ -31,6 +31,7 @@ export class BeachDig extends Phaser.Scene {
     constructor () { super('BeachDig'); }
 
     create () {
+        layoutActivity(this, 0xffe8b6);
         this.model = new BeachWater();
         this.selected = 'dig';
         this.buttons = [];
@@ -41,9 +42,9 @@ export class BeachDig extends Phaser.Scene {
         this.dirty = true;
         this.wave = 0;
 
-        this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xffe8b6).setOrigin(0);
-        this.add.rectangle(0, 0, GAME_WIDTH, 119, 0xfff5db).setOrigin(0);
-        this.add.rectangle(0, 119, GAME_WIDTH, 2, 0xe4b46a).setOrigin(0);
+        stretchActivityBackdrop(this, this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0xffe8b6).setOrigin(0));
+        stretchActivityBackdrop(this, this.add.rectangle(0, 0, GAME_WIDTH, 119, 0xfff5db).setOrigin(0));
+        stretchActivityBackdrop(this, this.add.rectangle(0, 119, GAME_WIDTH, 2, 0xe4b46a).setOrigin(0));
         this.label(64, 44, 'The Sand Lab', 46, '#653c25').setOrigin(0, 0.5);
         this.label(66, 89, 'Dig a river, dam it up, or build a castle!', 25, '#744b33').setOrigin(0, 0.5);
         this.add.circle(GAME_WIDTH - 60, 60, 30, 0xef5350).setStrokeStyle(4, 0x8e0000);
@@ -108,7 +109,8 @@ export class BeachDig extends Phaser.Scene {
         this.scene.stop();
     }
 
-    private cellAt ({ x, y }: Phaser.Input.Pointer) {
+    private cellAt (pointer: Phaser.Input.Pointer) {
+        const { x, y } = this.cameras.main.getWorldPoint(pointer.x, pointer.y);
         const col = Math.floor((x - LEFT) / CELL);
         const row = Math.floor((y - TOP) / CELL);
         return col >= 0 && col < BEACH_COLUMNS && row >= 0 && row < BEACH_ROWS
@@ -222,8 +224,9 @@ export class BeachDig extends Phaser.Scene {
                 }
             }
         }
-        g.fillStyle(0x2188b2).fillRect(0, SHORE + 6, GAME_WIDTH, GAME_HEIGHT - SHORE - 6);
-        for (let x = 0; x <= GAME_WIDTH; x += 16) {
+        const inset = horizontalInset(this);
+        g.fillStyle(0x2188b2).fillRect(-inset, SHORE + 6, GAME_WIDTH + 2 * inset, GAME_HEIGHT - SHORE - 6);
+        for (let x = -inset; x <= GAME_WIDTH + inset; x += 16) {
             const ripple = Math.sin(x / 30 + this.wave * 0.13) * 4;
             g.fillStyle(0x57bbd1).fillRect(x, SHORE + ripple, 17, 36);
             g.fillStyle(0xd1f4ed, 0.92).fillRect(x, SHORE + ripple, 17, 4);

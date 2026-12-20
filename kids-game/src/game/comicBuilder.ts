@@ -59,6 +59,7 @@ export function drawBuilderBackdrop(scene:Scene,w:number,h:number,groundY:number
             g.lineStyle(2,0xe3bb83,.8).lineBetween(x+5,yy+4,x+187,yy+4);
         }
     }
+    return g;
 }
 
 interface TrenchCell {

@@ -68,6 +68,7 @@ export function drawComicWash(scene:Scene,width:number,height:number,floor:numbe
     g.fillStyle(TEAL).fillRoundedRect(middle-180,46,360,72,14);
     g.lineStyle(4,INK).strokeRoundedRect(middle-180,46,360,72,14);
     g.lineStyle(2,CREAM,.62).lineBetween(middle-158,108,middle+158,108);
+    return g;
 }
 
 export function drawComicSponge(scene:Scene) {

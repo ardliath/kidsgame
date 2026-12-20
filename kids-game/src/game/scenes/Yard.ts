@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import { buildCarShapes, CAR_MODELS } from '../carShapes';
-import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
+import { GAME_WIDTH, layoutActivity, dimActivity } from '../layout';
 import { MapData, mapCacheKey, TILE } from '../mapBuilder';
 import { loadFleet, loadPlayerName, saveFleet } from '../storage';
 import { Driving } from './Driving';
@@ -24,7 +24,8 @@ export class Yard extends Scene
 
     create ()
     {
-        this.add.rectangle(CX, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.55).setInteractive();
+        layoutActivity(this);
+        dimActivity(this, 0x000000, .55);
 
         this.drawWorkshop();
 
