@@ -1,0 +1,197 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+
+/* Begin PBXBuildFile section */
+        A00000000000000000000001 /* DrivingGameApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000003 /* DrivingGameApp.swift */; };
+        A00000000000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000004 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+        A00000000000000000000003 /* DrivingGameApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DrivingGameApp.swift; sourceTree = "<group>"; };
+        A00000000000000000000004 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+        A00000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+        A00000000000000000000006 /* DrivingGame.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DrivingGame.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+        A00000000000000000000007 /* Frameworks */ = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+        A00000000000000000000008 = {
+            isa = PBXGroup;
+            children = (
+                A00000000000000000000009 /* DrivingGame */,
+                A0000000000000000000000A /* Products */,
+            );
+            sourceTree = "<group>";
+        };
+        A00000000000000000000009 /* DrivingGame */ = {
+            isa = PBXGroup;
+            children = (
+                A00000000000000000000003 /* DrivingGameApp.swift */,
+                A00000000000000000000004 /* Assets.xcassets */,
+                A00000000000000000000005 /* Info.plist */,
+            );
+            path = DrivingGame;
+            sourceTree = "<group>";
+        };
+        A0000000000000000000000A /* Products */ = {
+            isa = PBXGroup;
+            children = (A00000000000000000000006 /* DrivingGame.app */,);
+            name = Products;
+            sourceTree = "<group>";
+        };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+        A0000000000000000000000B /* DrivingGame */ = {
+            isa = PBXNativeTarget;
+            buildConfigurationList = A0000000000000000000000F /* Build configuration list for PBXNativeTarget "DrivingGame" */;
+            buildPhases = (
+                A0000000000000000000000C /* Sources */,
+                A00000000000000000000007 /* Frameworks */,
+                A0000000000000000000000D /* Resources */,
+            );
+            buildRules = ();
+            dependencies = ();
+            name = DrivingGame;
+            productName = DrivingGame;
+            productReference = A00000000000000000000006 /* DrivingGame.app */;
+            productType = "com.apple.product-type.application";
+        };
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+        A0000000000000000000000E /* Project object */ = {
+            isa = PBXProject;
+            attributes = {
+                BuildIndependentTargetsInParallel = 1;
+                LastSwiftUpdateCheck = 2660;
+                LastUpgradeCheck = 2660;
+                TargetAttributes = {
+                    A0000000000000000000000B = { CreatedOnToolsVersion = 26.6; };
+                };
+            };
+            buildConfigurationList = A00000000000000000000010 /* Build configuration list for PBXProject "DrivingGame" */;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            hasScannedForEncodings = 0;
+            knownRegions = (en, Base);
+            mainGroup = A00000000000000000000008;
+            productRefGroup = A0000000000000000000000A /* Products */;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (A0000000000000000000000B /* DrivingGame */,);
+        };
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+        A0000000000000000000000D /* Resources */ = {
+            isa = PBXResourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (A00000000000000000000002 /* Assets.xcassets in Resources */,);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+        A0000000000000000000000C /* Sources */ = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (A00000000000000000000001 /* DrivingGameApp.swift in Sources */,);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+        A00000000000000000000011 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                ENABLE_TESTABILITY = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SDKROOT = iphoneos;
+                SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                SWIFT_VERSION = 5.0;
+            };
+            name = Debug;
+        };
+        A00000000000000000000012 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                CLANG_ENABLE_MODULES = YES;
+                IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+                SDKROOT = iphoneos;
+                SWIFT_COMPILATION_MODE = wholemodule;
+                SWIFT_VERSION = 5.0;
+            };
+            name = Release;
+        };
+        A00000000000000000000013 /* Debug */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                DEVELOPMENT_TEAM = 97T86CZ4WA;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = DrivingGame/Info.plist;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+                MARKETING_VERSION = 1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.ardliath.kidsgame;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Debug;
+        };
+        A00000000000000000000014 /* Release */ = {
+            isa = XCBuildConfiguration;
+            buildSettings = {
+                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+                CODE_SIGN_STYLE = Automatic;
+                CURRENT_PROJECT_VERSION = 1;
+                DEVELOPMENT_TEAM = 97T86CZ4WA;
+                GENERATE_INFOPLIST_FILE = YES;
+                INFOPLIST_FILE = DrivingGame/Info.plist;
+                LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
+                MARKETING_VERSION = 1.0;
+                PRODUCT_BUNDLE_IDENTIFIER = com.ardliath.kidsgame;
+                PRODUCT_NAME = "$(TARGET_NAME)";
+                SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+                SUPPORTS_MACCATALYST = NO;
+                TARGETED_DEVICE_FAMILY = "1,2";
+            };
+            name = Release;
+        };
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+        A0000000000000000000000F /* Build configuration list for PBXNativeTarget "DrivingGame" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A00000000000000000000013 /* Debug */, A00000000000000000000014 /* Release */,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+        A00000000000000000000010 /* Build configuration list for PBXProject "DrivingGame" */ = {
+            isa = XCConfigurationList;
+            buildConfigurations = (A00000000000000000000011 /* Debug */, A00000000000000000000012 /* Release */,);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Release;
+        };
+/* End XCConfigurationList section */
+    };
+    rootObject = A0000000000000000000000E /* Project object */;
+}
