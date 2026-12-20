@@ -100,7 +100,7 @@ final class GameViewController: UIViewController, WKNavigationDelegate {
         webView.isHidden = true
         loadingPanel.isHidden = false
         retryButton.isHidden = true
-        message.text = "Loading Driving Game…"
+        message.text = "Loading Home Town…"
         spinner.startAnimating()
         webView.load(URLRequest(url: gameURL, cachePolicy: .reloadRevalidatingCacheData))
     }

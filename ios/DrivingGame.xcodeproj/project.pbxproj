@@ -143,7 +143,7 @@
             buildSettings = {
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 1;
+                CURRENT_PROJECT_VERSION = 3;
                 DEVELOPMENT_TEAM = 97T86CZ4WA;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = DrivingGame/Info.plist;
@@ -162,7 +162,7 @@
             buildSettings = {
                 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
                 CODE_SIGN_STYLE = Automatic;
-                CURRENT_PROJECT_VERSION = 1;
+                CURRENT_PROJECT_VERSION = 3;
                 DEVELOPMENT_TEAM = 97T86CZ4WA;
                 GENERATE_INFOPLIST_FILE = YES;
                 INFOPLIST_FILE = DrivingGame/Info.plist;

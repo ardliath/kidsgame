@@ -1,4 +1,4 @@
-# Driving Game for iPhone and iPad
+# Home Town for iPhone and iPad
 
 Open [DrivingGame.xcodeproj](DrivingGame.xcodeproj) in Xcode. The app supports iOS and iPadOS 17 or later, in landscape.
 
