@@ -318,7 +318,8 @@ export class Driving extends Scene
 
         this.registry.set('mapId', mapId);
         saveCurrentMap(mapId);
-        this.map = this.cache.json.get(mapCacheKey(mapId)) as MapData;
+        this.map = (mapId === 'beach-town' ? this.allMaps[mapId] : undefined)
+            ?? this.cache.json.get(mapCacheKey(mapId)) as MapData;
 
         this.streetHud = this.cameras.add(0,0,this.scale.width,VIEW_HEIGHT).setName('Flat HUD');
         const worldOnly = (obj: Phaser.GameObjects.GameObject) => this.streetHud.ignore(obj);
@@ -1882,9 +1883,9 @@ export class Driving extends Scene
             {
                 if (!walking) consider(house.x, house.y, house.width, house.height, { kind: 'refuel', house });
             }
-            else if (house.shopType === 'hospital' || house.shopType === 'chinese' || (house.sells?.length ?? 0) > 0)
+            else if (house.shopType === 'hospital' || house.shopType === 'chinese' || house.shopType === 'doughnut' || (house.sells?.length ?? 0) > 0)
             {
-                //  The takeaway uses its own menu rather than a stock list
+                //  Takeaway, doughnuts and hospital have their own scenes, not a stock list
                 consider(house.x, house.y, house.width, house.height, { kind: 'shop', house });
             }
         }
@@ -1953,8 +1954,11 @@ export class Driving extends Scene
         //  Only offer it when the car has more or less stopped alongside
         const slow = walking || Math.abs(this.speed) < 60;
 
+        // Keep digging on open sand, but let children reach the shop from
+        // the beach as well as from the grass just north of its door.
+        const atDoughnutShop = best?.kind === 'shop' && best.house.shopType === 'doughnut' && bestDistance < 46;
         this.bubbleTarget = slow && !this.transitioning
-            ? (sand ? { kind: 'beach', x: player.x, y: player.y, height: 42 } : best)
+            ? (sand && !atDoughnutShop ? { kind: 'beach', x: player.x, y: player.y, height: 42 } : best)
             : null;
 
         if (this.bubbleTarget)
@@ -2008,6 +2012,11 @@ export class Driving extends Scene
             {
                 this.paintActionPlacard(0xffe4bc, 0x983d46);
                 this.bubbleLabel.setText('BAKERY');
+            }
+            else if (t.house.shopType === 'doughnut')
+            {
+                this.paintActionPlacard(0xffe2ef, 0x903e64);
+                this.bubbleLabel.setText('DOUGHNUTS');
             }
             else if (t.house.shopType === 'treat')
             {
@@ -2104,6 +2113,10 @@ export class Driving extends Scene
         else if (target.house.shopType === 'hospital')
         {
             this.scene.launch('Hospital');
+        }
+        else if (target.house.shopType === 'doughnut')
+        {
+            this.scene.launch('DoughnutShop', { houseId: target.house.id });
         }
         else if (target.house.shopType === 'treat')
         {

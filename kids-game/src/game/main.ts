@@ -8,6 +8,7 @@ import { Chippy } from './scenes/Chippy';
 import { Cooking } from './scenes/Cooking';
 import { Dashboard } from './scenes/Dashboard';
 import { DeliveryBoard } from './scenes/DeliveryBoard';
+import { DoughnutShop } from './scenes/DoughnutShop';
 import { Driving } from './scenes/Driving';
 import { AUTO, Game, Scale } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from './layout';
@@ -54,7 +55,8 @@ const config: Phaser.Types.Core.GameConfig = {
         BeachDig,
         Hospital,
         Chippy,
-        Chinese
+        Chinese,
+        DoughnutShop
     ]
 };
 

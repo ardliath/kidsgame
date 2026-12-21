@@ -1,13 +1,14 @@
 import { Math as PhaserMath } from 'phaser';
 import type { Scene } from 'phaser';
 
-type ShopKind = 'grocery' | 'cafe' | 'chippy' | 'chinese' | 'bakery' | 'shop';
+type ShopKind = 'grocery' | 'cafe' | 'chippy' | 'chinese' | 'bakery' | 'doughnut' | 'shop';
 const colours: Record<ShopKind, [number, number, number]> = {
     grocery: [0x579489, 0x386c67, 0xcc6052],
     cafe: [0x987160, 0x704e44, 0x518c80],
     chippy: [0x56809c, 0x3e566e, 0x548b9c],
     chinese: [0xaf6559, 0x7e453e, 0xbb5042],
     bakery: [0xe1aa64, 0x6b414e, 0xb95355],
+    doughnut: [0xc57ba1, 0x66394e, 0xb85079],
     shop: [0x7e7e9b, 0x585471, 0x617e73]
 };
 const ink = 0x252032;
@@ -68,6 +69,25 @@ export function drawComicStreetShop (scene: Scene, x: number, y: number, w: numb
             const top = ridgeLeft + (ridgeRight - ridgeLeft) * t;
             const lower = l + (frontRight - l) * t;
             g.lineStyle(1.3, dark, 0.42).lineBetween(top, ridge + 5, lower, wall - 5);
+        }
+    }
+
+    if (kind === 'doughnut')
+    {
+        // A large roof plaque reads before the little lettering does.
+        const y = ridge + (wall - ridge) * 0.53;
+        g.fillStyle(0x66394e, 0.6).fillEllipse(1, y + 3, 61, 39);
+        g.fillStyle(0xd49b5b).fillEllipse(0, y, 59, 38);
+        g.lineStyle(2.5, ink).strokeEllipse(0, y, 59, 38);
+        g.fillStyle(0xff93b5).fillEllipse(0, y - 2, 51, 30);
+        g.fillStyle(roof).fillEllipse(0, y - 1, 19, 12);
+        g.lineStyle(2.3, ink).strokeEllipse(0, y - 1, 19, 12);
+        for (const [dx, dy, colour] of [
+            [-20, -5, 0xffedce], [-13, -11, 0x8566a5], [11, -11, 0xffedce],
+            [19, -5, 0x468780], [-14, 6, 0x468780], [14, 6, 0xffedce], [2, 9, 0x8566a5]
+        ])
+        {
+            g.lineStyle(2.4, colour).lineBetween(dx - 2, y + dy + 1, dx + 2, y + dy - 1);
         }
     }
 

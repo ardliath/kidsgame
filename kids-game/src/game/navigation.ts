@@ -9,7 +9,7 @@ export interface NavDestination
     mapId: string;
     x: number;
     y: number;
-    type: 'yard' | 'shop' | 'landmark' | 'petrol';
+    type: 'yard' | 'shop' | 'landmark' | 'petrol' | 'activity';
 }
 
 const SHOP_NAME: Record<string, string> = {
@@ -46,6 +46,11 @@ export function listKnownDestinations (allMaps: Record<string, MapData>): NavDes
             else if (obj.shopType === 'petrol')
             {
                 found.push({ id: obj.id ?? `${map.id}-petrol-${obj.col}x${obj.row}`, name: `${map.name} Petrol`, mapId: map.id, x, y, type: 'petrol' });
+            }
+            else if (obj.id && obj.sign && obj.shopType === 'doughnut')
+            {
+                //  A visitable map pin, not a shop that dispatches deliveries.
+                found.push({ id: obj.id, name: 'Pier Doughnuts', mapId: map.id, x, y, type: 'activity' });
             }
             else if (obj.sign && obj.sells && obj.sells.length > 0)
             {
