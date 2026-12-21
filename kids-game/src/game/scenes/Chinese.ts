@@ -1,3 +1,4 @@
+import { payWithCoins, decrementButton, showCoinDelta } from '../coinTray';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { comicShopkeeper } from '../comicShopPeople';
@@ -69,8 +70,11 @@ export class Chinese extends Scene
         this.sells = data.sells;
     }
 
+    private displayedCost = 0;
+
     create ()
     {
+        this.displayedCost = 0;
         layoutActivity(this, 0xfff1d1);
         this.config = this.cache.json.get('chinese') as ChineseConfig;
         this.rice = 0;
@@ -399,6 +403,13 @@ export class Chinese extends Scene
 
         const zone = this.add.zone(700, 215, 100, 100).setInteractive();
         zone.on('pointerdown', () => this.addRice(zone));
+        decrementButton(this, 760, 215, () => {
+            if (!this.orderZone?.active || this.rice <= 0) return;
+            this.rice--;
+            this.refreshPips();
+            this.drawTray();
+            this.refreshTotal();
+        });
 
         //  Pips showing how many portions are in
         for (let i = 0; i < this.config.maxRice; i++)
@@ -595,6 +606,9 @@ export class Chinese extends Scene
 
     refreshTotal ()
     {
+        const currentCost = this.cost();
+        showCoinDelta(this, this.totalText.x + 109, this.totalText.y, currentCost - this.displayedCost);
+        this.displayedCost = currentCost;
         this.totalText.setText(this.rice > 0 ? `Total: ${this.cost()}` : 'Add some rice!');
     }
 
@@ -634,6 +648,12 @@ export class Chinese extends Scene
         }
 
         const total = this.cost();
+        if (!this.orderZone?.active) return;
+        payWithCoins(this, total, () => this.finishPayment(total));
+    }
+
+    private finishPayment (total: number)
+    {
         const coins = this.coins() - total;
 
         this.registry.set('coins', coins);

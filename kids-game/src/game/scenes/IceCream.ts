@@ -1,3 +1,4 @@
+import { payWithCoins, decrementButton, showCoinDelta } from '../coinTray';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, layoutActivity, stretchActivityBackdrop } from '../layout';
@@ -76,8 +77,11 @@ export class IceCream extends Scene
         return `ice-comic-${prop}${COMIC_FLAVOURS.includes(flavour.id) ? '-' + flavour.id : ''}`;
     }
 
+    private displayedCost = 0;
+
     create ()
     {
+        this.displayedCost = 0;
         layoutActivity(this, 0x302622);
         this.config = this.cache.json.get('icecream') as IceCreamConfig;
         this.scoops = [];
@@ -278,6 +282,13 @@ export class IceCream extends Scene
 
         });
 
+        decrementButton(this, 1195, 480, () => {
+            if (!this.enjoyZone?.active || this.scoops.length === 0) return;
+            this.scoops.pop();
+            this.drawCone();
+            this.refreshTotal();
+        });
+
         //  Start over
         const resetLabel = this.add.text(1080, 480, 'Start over', {
             fontFamily: 'Arial Black', fontSize: 20, color: '#3a2520', stroke: '#fff0d5', strokeThickness: 5
@@ -314,6 +325,9 @@ export class IceCream extends Scene
 
     refreshTotal ()
     {
+        const currentCost = this.cost();
+        showCoinDelta(this, this.totalText.x + 109, this.totalText.y, currentCost - this.displayedCost);
+        this.displayedCost = currentCost;
         this.totalText.setText(this.scoops.length > 0 ? `Total: ${this.cost()}` : '');
     }
 
@@ -327,6 +341,12 @@ export class IceCream extends Scene
         }
 
         const total = this.cost();
+        if (!this.enjoyZone?.active) return;
+        payWithCoins(this, total, () => this.finishPayment(total));
+    }
+
+    private finishPayment (total: number)
+    {
         const coins = ((this.registry.get('coins') as number) ?? 0) - total;
 
         this.registry.set('coins', coins);

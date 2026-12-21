@@ -1,3 +1,4 @@
+import { payWithCoins, showCoinDelta } from '../coinTray';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { createIndoorWalker, stepIndoorWalker } from '../indoorWalker';
@@ -23,6 +24,7 @@ export class Shop extends Scene
     walker: ReturnType<typeof createIndoorWalker>;
 
     basket: string[] = [];
+    basketPage = 0;
     basketIcons: Phaser.GameObjects.Container;
     basketTotal: Phaser.GameObjects.Text;
     coinCount: Phaser.GameObjects.Text;
@@ -175,10 +177,14 @@ export class Shop extends Scene
             const item = this.add.container(x, y - 34, this.groceryArt(id));
             item.setScale(this.bakery ? 1.65 : 1.3);
 
-            //  Price tag
-            this.add.rectangle(x - 5, y + 26, 70, 31, 0xfff3d8).setStrokeStyle(2, 0x252032);
-            this.add.circle(x - 22, y + 26, 12, 0xffd54f).setStrokeStyle(3, 0xf9a825);
-            this.add.text(x + 2, y + 26, String(this.itemPrice(id)), {
+            const price = this.itemPrice(id);
+            this.add.rectangle(x - 5, y + 26, 94, 31, 0xfff3d8).setStrokeStyle(2, 0x252032);
+            const dots = price >= 1 && price <= 3 ? price : 1;
+            for (let dot = 0; dot < dots; dot++)
+            {
+                this.add.circle(x - 39 + dot * 14, y + 26, 6, 0xffd54f).setStrokeStyle(2, 0xb87515);
+            }
+            this.add.text(x + 22, y + 26, String(price), {
                 fontFamily: 'Arial Black', fontSize: 22, color: '#5d4037'
             }).setOrigin(0.5);
 
@@ -263,7 +269,18 @@ export class Shop extends Scene
             fontFamily: 'Arial Black', fontSize: 24, color: '#ffffff', stroke: '#000000', strokeThickness: 5
         }).setOrigin(0.5).setDepth(20);
 
-        this.basketIcons = this.add.container(520, 46);
+        this.basketPage = 0;
+        this.basketIcons = this.add.container(512, 46);
+        for (const [ x, direction ] of [[480, -1], [810, 1]])
+        {
+            this.add.text(x, 46, direction === -1 ? '◀' : '▶', {
+                fontFamily: 'Arial Black', fontSize: 22, color: '#ffffff', stroke: '#252032', strokeThickness: 4
+            }).setOrigin(.5).setDepth(21);
+            this.add.zone(x, 46, 42, 52).setDepth(22).setInteractive().on('pointerdown', () => {
+                this.basketPage += direction;
+                this.refreshBasket();
+            });
+        }
         this.basketIcons.setDepth(20);
 
         this.basketTotal = this.add.text(880, 46, '', {
@@ -275,11 +292,19 @@ export class Shop extends Scene
     {
         this.basketIcons.removeAll(true);
 
-        this.basket.forEach((id, i) => {
+        this.basketPage = Math.max(0, Math.min(this.basketPage, Math.ceil(this.basket.length / 6) - 1));
+        const start = this.basketPage * 6;
+        this.basket.slice(start, start + 6).forEach((id, i) => {
 
-            const icon = this.add.container(i * 56, 0, this.groceryArt(id));
+            const icon = this.add.container(i * 54, 0, this.groceryArt(id));
             icon.setScale(0.6);
-            this.basketIcons.add(icon);
+            const remove = this.add.zone(i * 54, 0, 48, 52).setName('remove-basket-item')
+                .setInteractive().on('pointerdown', () => {
+                    this.basket.splice(start + i, 1);
+                    this.refreshBasket();
+                    showCoinDelta(this, 984, 48, -this.itemPrice(id));
+                });
+            this.basketIcons.add([icon, remove]);
 
         });
 
@@ -305,6 +330,8 @@ export class Shop extends Scene
         }
 
         this.basket.push(id);
+        showCoinDelta(this, 984, 48, this.itemPrice(id));
+        this.basketPage = Math.floor((this.basket.length - 1) / 6);
         this.refreshBasket();
 
         //  A copy hops up to the basket row
@@ -313,7 +340,7 @@ export class Shop extends Scene
 
         this.tweens.add({
             targets: copy,
-            x: 520 + (this.basket.length - 1) * 56,
+            x: 512 + ((this.basket.length - 1) % 6) * 54,
             y: 46,
             scale: 0.6,
             duration: 400,
@@ -332,6 +359,11 @@ export class Shop extends Scene
         }
 
         const total = this.basketCost();
+        payWithCoins(this, total, () => this.finishPayment(total));
+    }
+
+    private finishPayment (total: number)
+    {
         const coins = ((this.registry.get('coins') as number) ?? 0) - total;
 
         this.registry.set('coins', coins);

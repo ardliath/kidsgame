@@ -1,3 +1,4 @@
+import { payWithCoins, decrementButton, showCoinDelta } from '../coinTray';
 import { drawChippyTray } from '../comicChippyTray';
 import { comicShopkeeper } from '../comicShopPeople';
 import { drawComicFoodCounter, drawCounterChoice } from '../comicFoodCounter';
@@ -67,8 +68,11 @@ export class Chippy extends Scene
         this.sells = data.sells;
     }
 
+    private displayedCost = 0;
+
     create ()
     {
+        this.displayedCost = 0;
         layoutActivity(this, 0xeaf1dc);
         this.config = this.cache.json.get('chippy') as ChippyConfig;
         this.chips = 0;
@@ -218,6 +222,13 @@ export class Chippy extends Scene
 
         const zone = this.add.zone(700, 215, 100, 100).setInteractive();
         zone.on('pointerdown', () => this.addChips(zone));
+        decrementButton(this, 760, 215, () => {
+            if (!this.orderZone?.active || this.chips <= 0) return;
+            this.chips--;
+            this.refreshPips();
+            this.drawTray();
+            this.refreshTotal();
+        });
 
         //  Pips showing how many portions are in
         for (let i = 0; i < this.config.maxChips; i++)
@@ -413,6 +424,9 @@ export class Chippy extends Scene
 
     refreshTotal ()
     {
+        const currentCost = this.cost();
+        showCoinDelta(this, this.totalText.x + 109, this.totalText.y, currentCost - this.displayedCost);
+        this.displayedCost = currentCost;
         this.totalText.setText(this.chips > 0 ? `Total: ${this.cost()}` : 'Add some chips!');
     }
 
@@ -452,6 +466,12 @@ export class Chippy extends Scene
         }
 
         const total = this.cost();
+        if (!this.orderZone?.active) return;
+        payWithCoins(this, total, () => this.finishPayment(total));
+    }
+
+    private finishPayment (total: number)
+    {
         const coins = this.coins() - total;
 
         this.registry.set('coins', coins);

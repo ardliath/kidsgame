@@ -1533,7 +1533,7 @@ export class Driving extends Scene
     {
         const job = this.deliveryJob;
 
-        if (!job)
+        if (!job || job.state !== 'carrying')
         {
             return;
         }
@@ -1545,6 +1545,7 @@ export class Driving extends Scene
         this.setDeliveryJob(null);
         this.clearNavTarget();
         this.showToast(`✓ 📦   Delivered! +${DELIVERY_REWARD} coins`);
+        (this.scene.get('Dashboard') as Dashboard).showDeliveryReward(DELIVERY_REWARD);
 
         for (let i = 0; i < 8; i++)
         {

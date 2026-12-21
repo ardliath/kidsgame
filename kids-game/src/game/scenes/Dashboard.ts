@@ -1,3 +1,4 @@
+import { countReward } from '../coinTray';
 import { comicNav } from '../comicNav';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
@@ -71,6 +72,8 @@ export class Dashboard extends Scene
     private observedOffer: object | null = null;
     private offerElapsed = 0;
     private deliveryOpening = false;
+    private pendingCoinReward = 0;
+    private dismissCoinReward?: () => void;
     private callbackKey = '';
     deliveryWiggle: Phaser.Tweens.Tween | null = null;
 
@@ -103,6 +106,8 @@ export class Dashboard extends Scene
         this.observedOffer = null;
         this.offerElapsed = 0;
         this.deliveryOpening = false;
+        this.pendingCoinReward = 0;
+        this.dismissCoinReward = undefined;
         this.callbackKey = loadDeliveryCallback();
         this.walkTouches.clear();
         this.walkButtons = [];
@@ -719,10 +724,34 @@ export class Dashboard extends Scene
         this.keyThrottle = false;
     }
 
+    showDeliveryReward (amount: number)
+    {
+        this.pendingCoinReward = amount;
+    }
+
     update (time: number, delta: number)
     {
         const driving = this.scene.get('Driving') as Driving;
         this.updateSatnav(driving);
+        const parked = !driving.transitioning && Math.abs(driving.speed) < 8 && !this.registry.get('throttle');
+        if (this.walking || this.registry.get('throttle') || driving.transitioning)
+        {
+            this.pendingCoinReward = 0;
+            this.dismissCoinReward?.();
+        }
+        else if (!parked)
+        {
+            this.dismissCoinReward?.();
+        }
+        else if (this.pendingCoinReward > 0)
+        {
+            this.dismissCoinReward?.();
+            const amount = this.pendingCoinReward;
+            this.pendingCoinReward = 0;
+            this.dismissCoinReward = countReward(this, amount, () => {
+                this.dismissCoinReward = undefined;
+            }, this.scale.width / 2, 324);
+        }
         if (this.walking)
         {
             const direction = this.walkDirection();

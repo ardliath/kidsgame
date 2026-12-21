@@ -1,3 +1,4 @@
+import { countReward } from '../coinTray';
 import { BUILD_PLANS, brickSpans, foundationTrench, type Fitting, type Span } from '../buildPlans';
 import { drawBuilderBackdrop, drawDigGrass, drawTrench, stoneColour } from '../comicBuilder';
 import { cottagePaintTexture, cottageTrimColour } from '../comicStreet';
@@ -547,38 +548,29 @@ export class Builder extends Scene
         this.instruction.setText(`You built a house! +${BUILD_REWARD} coins!`);
         this.tweens.add({ targets: this.instruction, scale: 1.25, duration: 300, yoyo: true, repeat: 2 });
 
-        //  Coin shower
-        for (let i = 0; i < BUILD_REWARD; i++)
-        {
-            const coin = this.add.circle(CX - 100 + i * 50, -30, 18, 0xffd54f).setStrokeStyle(4, 0xf9a825);
+        countReward(this, BUILD_REWARD, () => this.leaveBuiltHouse());
+    }
 
-            this.tweens.add({
-                targets: coin,
-                y: 240 + Math.random() * 60,
-                duration: 500 + i * 120,
-                ease: 'Bounce.Out',
-                delay: i * 90
-            });
-        }
+    private leaveBuiltHouse ()
+    {
+        const driving = this.scene.get('Driving') as Driving;
 
-        //  Give the celebration a moment, then drive off with the new house in place
-        this.time.delayedCall(1400, () => {
-
-            const driving = this.scene.get('Driving') as Driving;
-
-            driving.scene.restart({
-                mapId: this.registry.get('mapId') as string,
-                entry: { x: driving.car.x, y: driving.car.y, heading: driving.heading, speed: 0 }
-            });
-
-            this.scene.resume('Dashboard');
-            this.scene.stop();
-
+        driving.scene.restart({
+            mapId: this.registry.get('mapId') as string,
+            entry: { x: driving.car.x, y: driving.car.y, heading: driving.heading, speed: 0 }
         });
+
+        this.scene.resume('Dashboard');
+        this.scene.stop();
     }
 
     cancel ()
     {
+        if (this.finished)
+        {
+            this.leaveBuiltHouse();
+            return;
+        }
         this.scene.resume('Driving');
         this.scene.resume('Dashboard');
         this.scene.stop();
