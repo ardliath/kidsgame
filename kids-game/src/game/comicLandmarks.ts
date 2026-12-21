@@ -1,3 +1,4 @@
+import { PIER_RAIL_INSET } from './pierWalking';
 import type { GameObjects, Scene } from 'phaser';
 
 type G = GameObjects.Graphics;
@@ -50,13 +51,20 @@ export function drawComicLandmark(scene:Scene,id:string,kind:ComicLandmark,x:num
             art.lineStyle(1.5,DARK,.72).lineBetween(left+2,yy,right-2,yy);
             art.lineStyle(1,0xe6b581,.6).lineBetween(left+8,yy+3,right-5,yy+3);
         }
-        for(const px of [left+10,right-10]){
+        for(const px of [left+PIER_RAIL_INSET,right-PIER_RAIL_INSET]){
             art.lineStyle(3,0xe7ba89).lineBetween(px,top,px,bottom);
             for(let py=top+18;py<bottom;py+=47){
                 art.fillStyle(DARK).fillRoundedRect(px-5,py-11,11,25,3);
                 art.lineStyle(1.5,INK).strokeRoundedRect(px-5,py-11,11,25,3);
                 art.fillStyle(0xe5bb8c).fillEllipse(px,py-10,11,7);
             }
+        }
+        const endY = bottom - PIER_RAIL_INSET;
+        art.lineStyle(7,INK).lineBetween(left+PIER_RAIL_INSET,endY,right-PIER_RAIL_INSET,endY);
+        art.lineStyle(4,0xe7ba89).lineBetween(left+PIER_RAIL_INSET,endY,right-PIER_RAIL_INSET,endY);
+        for(let px=left+PIER_RAIL_INSET;px<=right-PIER_RAIL_INSET;px+=47){
+            art.fillStyle(DARK).fillCircle(px,endY,5);
+            art.fillStyle(0xe5bb8c).fillEllipse(px,endY-2,8,4);
         }
         return;
     }

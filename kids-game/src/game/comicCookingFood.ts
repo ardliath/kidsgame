@@ -61,3 +61,37 @@ export function drawComicCookingFood(scene:Scene,icon:string,colourName:string,i
     }
     return [g];
 }
+
+export const CURRY_JAR_MOUTH_Y = -27;
+
+//  Match the red sauce, cream label and brown cap on the shop's jar.
+export function drawComicCurryJar (scene: Scene, open: boolean)
+{
+    const g = scene.add.graphics().setName(open ? 'comic-curry-jar-open' : 'comic-curry-jar-capped');
+    const ink = 0x252032;
+    g.fillStyle(0xcc6253).fillRoundedRect(-20, -19, 40, 49, 8);
+    g.lineStyle(2.3, ink).strokeRoundedRect(-20, -19, 40, 49, 8);
+    g.fillStyle(0xfea689, 0.85).fillRoundedRect(-15, -14, 3, 19, 1);
+    g.fillStyle(0xfff3db).fillRoundedRect(-17, -3, 34, 23, 3);
+    g.lineStyle(1.7, ink).strokeRoundedRect(-17, -3, 34, 23, 3);
+    g.fillStyle(0xd87944).fillEllipse(0, 11, 22, 10);
+    g.lineStyle(1.4, ink).strokeEllipse(0, 11, 22, 10);
+    g.lineBetween(8, 7, 12, 1);
+
+    if (open)
+    {
+        g.fillStyle(0xe9b59b).fillRoundedRect(-15, -27, 30, 11, 3);
+        g.lineStyle(2, ink).strokeRoundedRect(-15, -27, 30, 11, 3);
+        g.fillStyle(0x88401d).fillEllipse(0, CURRY_JAR_MOUTH_Y, 30, 10);
+        g.lineStyle(2.1, ink).strokeEllipse(0, CURRY_JAR_MOUTH_Y, 30, 10);
+        g.fillStyle(0xcc6253).fillEllipse(0, CURRY_JAR_MOUTH_Y + 1, 20, 4);
+    }
+    else
+    {
+        g.fillStyle(0x75583d).fillRoundedRect(-17, -32, 34, 16, 3);
+        g.lineStyle(2.2, ink).strokeRoundedRect(-17, -32, 34, 16, 3);
+        g.lineStyle(1.5, 0xc09567);
+        for (const x of [-11, -4, 3, 10]) g.lineBetween(x, -28, x, -20);
+    }
+    return g;
+}

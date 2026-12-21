@@ -1,3 +1,4 @@
+import { pierDeckSize } from './pierWalking';
 import { drawComicHospital } from './comicHospital';
 import { loadLandscaping } from './landscaping';
 import type { HouseStyle } from './houseStyles';
@@ -1207,7 +1208,7 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
                 const bank=tileAt(c-1,r)==='S'?0:tileAt(c,r-1)==='S'?1:
                     tileAt(c+1,r)==='S'?2:tileAt(c,r+1)==='S'?3:undefined;
                 drawStreetTerrain(scene,cx,cy,TILE,'water',c,r,bank);
-                const water = scene.add.rectangle(cx, cy, TILE, TILE);
+                const water = scene.add.rectangle(cx, cy, TILE, TILE).setData('waterSurface', true);
                 solid(water);
             }
         }
@@ -1236,13 +1237,14 @@ export function buildMap (scene: Scene, map: MapData, activeMaps = loadActiveMap
 
         // Maintain the original per-landmark collision and ID. The new
         // render layers don't change navigation, build tiles or animations.
+        const size = pierDeckSize(w * TILE, h * TILE);
         const hit=kind==='clock-tower'?[cy+20,70,130]:
             kind==='windmill'?[cy+40,56,120]:
-            kind==='pier'?[cy,w*TILE-40,h*TILE-20]:
+            kind==='pier'?[cy,size.width,size.height]:
             [cy+50-3*26,50-3*4,26];
 
         solid(scene.add.rectangle(cx,hit[0],hit[1],hit[2]).setName(id).setVisible(false));
-        drawComicLandmark(scene,id,kind,cx,cy,w*TILE-40,h*TILE-20);
+        drawComicLandmark(scene,id,kind,cx,cy,size.width,size.height);
     };
 
     //  Draw everything the data pass decided on

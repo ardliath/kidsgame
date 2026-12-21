@@ -1,3 +1,4 @@
+import { hitsPierRail, onPierDeck, pierDeckBounds } from '../pierWalking';
 import { drawLandscape, loadLandscaping, saveLandscaping, LANDSCAPE_TOOLS, LANDSCAPE_NEIGHBOURS, joinsNeighbours, type LandscapeArt, type LandscapeKind, type Landscaping } from '../landscaping';
 import { STREET_DEPTH } from '../comicStreet';
 import { COMIC_ASPHALT } from '../comicRoadPalette';
@@ -8,6 +9,7 @@ import { createIndoorWalker } from '../indoorWalker';
 import { streetCarShapes, faceStreetVehicle, CAR_MODELS, DEFAULT_COLOUR } from '../carShapes';
 import { GAME_WIDTH, VIEW_HEIGHT, horizontalInset } from '../layout';
 import { DeliveriesConfig, DeliveryJob, generateJob, introductoryDelivery } from '../deliveries';
+import { DELIVERY_ARROW_HEIGHT, deliveryArrowTipY, deliveryMarkerBuilding } from '../deliveryMarker';
 import { buildMap, CAR_RADIUS, DEFAULT_MAP, Edge, EDGE_ENTRY_INSET, edgeDestination, generateAdjacentMap, loadActiveMaps, MapData, mapCacheKey, PlacedHouse, PlacedLandmark, PlacedNpcCar, PlacedSite, PlacedUnlockMarker, PlacedYard, TILE } from '../mapBuilder';
 import { findNextHop } from '../navigation';
 import { guideRoads, type Maneuver } from '../satnav';
@@ -193,6 +195,7 @@ export class Driving extends Scene
     brakeCooldown = 0;
     crunchCooldown = 0;
 
+    private deliveryArrow!: Phaser.GameObjects.Graphics;
     actionBubble: Phaser.GameObjects.Container;
     bubbleBg: Phaser.GameObjects.Rectangle;
     bubbleLabel: Phaser.GameObjects.Text;
@@ -442,6 +445,7 @@ export class Driving extends Scene
         this.nextGuidance = 0;
 
         this.createActionBubble();
+        this.createDeliveryArrow();
 
         this.input.keyboard?.on('keydown-ENTER', () => {
 
@@ -508,6 +512,37 @@ export class Driving extends Scene
         this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
             this.registry.events.off('changedata-coins', onCoins);
         });
+    }
+
+    private createDeliveryArrow ()
+    {
+        const points = [
+            [-13, -DELIVERY_ARROW_HEIGHT], [13, -DELIVERY_ARROW_HEIGHT],
+            [13, -36], [33, -36], [0, 0], [-33, -36], [-13, -36]
+        ].map(([x, y]) => new Phaser.Math.Vector2(x, y));
+        const arrow = this.add.graphics().setName('delivery-destination-arrow').setDepth(99)
+            .setScale(1, 1 / STREET_DEPTH).setVisible(false);
+        arrow.lineStyle(11, 0x24192a).strokePoints(points, true, true);
+        arrow.lineStyle(5, 0xfff4cd).strokePoints(points, true, true);
+        arrow.fillStyle(0xffba28).fillPoints(points, true);
+        this.deliveryArrow = arrow;
+    }
+
+    private updateDeliveryArrow ()
+    {
+        const building = deliveryMarkerBuilding(this.deliveryJob, this.map.id, this.houses, this.landmarks);
+        this.deliveryArrow.setVisible(!!building);
+        if (!building) return;
+
+        const camera = this.cameras.main;
+        const roof = building.y - building.height / 2;
+        const pointer = camera.matrixCombined.transformPoint(building.x, roof);
+        const isDeliveryAction = this.bubbleTarget?.kind === 'pickup' || this.bubbleTarget?.kind === 'deliver';
+        const placard = this.actionBubble.visible && isDeliveryAction
+            ? camera.matrixCombined.transformPoint(this.actionBubble.x, this.actionBubble.y)
+            : undefined;
+        const safeY = deliveryArrowTipY(pointer.x, pointer.y, this.scale.width, VIEW_HEIGHT, placard);
+        this.deliveryArrow.setPosition(building.x, roof + (safeY - pointer.y) / STREET_DEPTH);
     }
 
     updateSatnav ()
@@ -1669,20 +1704,30 @@ export class Driving extends Scene
     {
         if (!this.walker || !this.isSandyBeach) return false;
         const { x, y } = this.walker.body;
-        return this.map.tiles[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === 'S';
+        return this.map.tiles[Math.floor(y / TILE)]?.[Math.floor(x / TILE)] === 'S'
+            && !this.landmarks.some(pier => pier.kind === 'pier' && onPierDeck(pierDeckBounds(pier), x, y));
     }
 
-    private canStand (x: number, y: number)
+    private canStand (x: number, y: number, walking = false)
     {
         const r = FOOT_RADIUS;
         if (x - r < 0 || y - r < 0 || x + r > this.mapWidth || y + r > this.mapHeight) return false;
         if (Math.hypot(x - this.car.x, y - this.car.y) < CAR_RADIUS + r) return false;
 
+        const piers = walking ? this.landmarks.filter(landmark => landmark.kind === 'pier') : [];
+        let onDeck = false;
+        for (const pier of piers)
+        {
+            const deck = pierDeckBounds(pier);
+            if (hitsPierRail(deck, x, y, r)) return false;
+            if (onPierDeck(deck, x, y, r)) onDeck = true;
+        }
+
         for (const sideX of [x - r, x + r])
         {
             for (const sideY of [y - r, y + r])
             {
-                if (this.map.tiles[Math.floor(sideY / TILE)]?.[Math.floor(sideX / TILE)] === 'W') return false;
+                if (!onDeck && this.map.tiles[Math.floor(sideY / TILE)]?.[Math.floor(sideX / TILE)] === 'W') return false;
             }
         }
 
@@ -1693,6 +1738,8 @@ export class Driving extends Scene
                 const body = (object as Phaser.GameObjects.GameObject & { body?: Phaser.Physics.Arcade.StaticBody }).body;
                 if (body?.enable && x + r > body.left && x - r < body.right && y + r > body.top && y - r < body.bottom)
                 {
+                    // Arcade still treats both bodies as solid to vehicles.
+                    if (piers.some(pier => pier.id === object.name) || (onDeck && object.getData('waterSurface'))) continue;
                     return false;
                 }
             }
@@ -1784,8 +1831,8 @@ export class Driving extends Scene
         const body = walker.body;
         const beforeX = body.x;
         const beforeY = body.y;
-        if (x && this.canStand(body.x + x * step, body.y)) body.x += x * step;
-        if (y && this.canStand(body.x, body.y + y * step)) body.y += y * step;
+        if (x && this.canStand(body.x + x * step, body.y, true)) body.x += x * step;
+        if (y && this.canStand(body.x, body.y + y * step, true)) body.y += y * step;
         const distance = Math.hypot(body.x - beforeX, body.y - beforeY);
         walker.stride = distance ? (walker.stride + distance) % 54 : 0;
         this.walkerShadow?.setPosition(body.x, body.y + 3);
@@ -2438,6 +2485,7 @@ export class Driving extends Scene
         //  In build mode the car is parked and the map is a tap target
         if (this.roadMode)
         {
+            this.deliveryArrow.setVisible(false);
             this.speed = 0;
             (this.car.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
             this.registry.set('speed', 0);
@@ -2453,10 +2501,12 @@ export class Driving extends Scene
         {
             this.updateWalking(delta);
             this.updateActionBubble(time);
+            this.updateDeliveryArrow();
             return;
         }
 
         this.updateActionBubble(time);
+        this.updateDeliveryArrow();
         this.updateSatnav();
 
         const steering = (this.registry.get('steering') as number) ?? 0;

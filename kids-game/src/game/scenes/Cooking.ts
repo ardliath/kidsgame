@@ -1,4 +1,4 @@
-import { drawComicCookingFood } from '../comicCookingFood';
+import { CURRY_JAR_MOUTH_Y, drawComicCookingFood, drawComicCurryJar } from '../comicCookingFood';
 import * as Phaser from 'phaser';
 import { Scene } from 'phaser';
 import { applianceShell, cookingBackdrop } from '../seasideIndoorArt';
@@ -309,12 +309,10 @@ export class Cooking extends Scene
 
     setupFetch (step: CookStep)
     {
-        const def = this.config.ingredients[step.ingredient ?? ''];
-
         //  What we're after, shown at the top
         const tracker = this.add.container(CX, 190);
         tracker.add(this.add.circle(0, 0, 46, 0xffffff, 0.6).setStrokeStyle(4, 0xbcaaa4));
-        tracker.add(this.add.container(0, 0, drawComicCookingFood(this, def?.icon ?? '', def?.colour ?? '#ffca28')));
+        tracker.add(this.add.container(0, 0, this.fetchFoodArt(step.ingredient ?? '')));
         this.stepLayer.add(tracker);
 
         //  The fridge, door open, shelves stocked
@@ -337,11 +335,10 @@ export class Cooking extends Scene
 
         stock.forEach((id, i) => {
 
-            const idef = this.config.ingredients[id];
             const x = 240 + (i % 2) * 180;
             const y = shelfYs[Math.floor(i / 2)];
 
-            const item = this.add.container(x, y, drawComicCookingFood(this, idef?.icon ?? '', idef?.colour ?? '#ffca28'));
+            const item = this.add.container(x, y, this.fetchFoodArt(id));
             item.setScale(1.4);
             this.stepLayer.add(item);
 
@@ -366,6 +363,13 @@ export class Cooking extends Scene
             this.stepLayer.add(zone);
 
         });
+    }
+
+    fetchFoodArt (id: string)
+    {
+        if (this.recipe?.id === 'curry' && id === 'curry') return [drawComicCurryJar(this, false)];
+        const def = this.config.ingredients[id];
+        return drawComicCookingFood(this, def?.icon ?? '', def?.colour ?? '#ffca28');
     }
 
     available (id: string): number
@@ -494,6 +498,12 @@ export class Cooking extends Scene
     {
         this.ensurePan();
 
+        if (this.recipe?.id === 'curry' && step.ingredient === 'curry')
+        {
+            this.setupCurryPour();
+            return;
+        }
+
         const def = this.config.ingredients[step.ingredient ?? ''];
 
         const icon = this.add.container(this.panX, this.panY - 200, drawComicCookingFood(this, def?.icon ?? '', def?.colour ?? '#ffca28'));
@@ -542,6 +552,64 @@ export class Cooking extends Scene
                 }
             });
 
+        });
+    }
+
+    setupCurryPour ()
+    {
+        const x = this.panX - 48;
+        const y = this.panY - 192;
+        const sauce = foodColour(this.config.ingredients.curry?.colour);
+        const stream = this.add.graphics().setName('comic-curry-sauce-stream').setVisible(false);
+        const jar = this.add.container(x, y, [drawComicCurryJar(this, true)])
+            .setScale(2).setName('comic-curry-pouring-jar');
+        const zone = this.add.zone(x, y, 150, 150).setInteractive().setName('comic-curry-pour-target');
+        this.stepLayer.add([stream, jar, zone]);
+
+        zone.on('pointerdown', () => {
+            if (this.busy) return;
+            this.busy = true;
+            zone.destroy();
+
+            this.tweens.add({
+                targets: jar, y: y + 25, rotation: 2.05, duration: 230, ease: 'Quad.Out',
+                onComplete: () => {
+                    const mouthX = jar.x - Math.sin(jar.rotation) * CURRY_JAR_MOUTH_Y * jar.scaleX;
+                    const mouthY = jar.y + Math.cos(jar.rotation) * CURRY_JAR_MOUTH_Y * jar.scaleY;
+                    const panY = this.panY - 6;
+                    const pour = { progress: 0 };
+                    const from = Phaser.Display.Color.IntegerToColor(this.panContents?.fillColor ?? sauce);
+                    const to = Phaser.Display.Color.IntegerToColor(0xa94422);
+                    stream.setVisible(true);
+
+                    this.tweens.add({
+                        targets: pour, progress: 1, duration: 700,
+                        onUpdate: () => {
+                            const endY = Phaser.Math.Linear(mouthY, panY, Math.min(pour.progress * 4, 1));
+                            const width = 10 + Math.sin(pour.progress * Math.PI) * 6;
+                            stream.clear().fillStyle(sauce).fillRect(mouthX - width / 2, mouthY, width, endY - mouthY);
+                            stream.fillStyle(0xffad66).fillRect(mouthX - width / 4, mouthY, 3, endY - mouthY);
+                            if (endY >= panY)
+                            {
+                                stream.fillStyle(sauce).fillEllipse(mouthX, panY, 22 + width, 12);
+                                const mix = Phaser.Display.Color.Interpolate.ColorWithColor(from, to, 100, Math.floor(pour.progress * 100));
+                                this.panContents?.setFillStyle(Phaser.Display.Color.GetColor(mix.r, mix.g, mix.b)).setAlpha(1);
+                            }
+                        },
+                        onComplete: () => {
+                            stream.setVisible(false);
+                            this.tweens.add({
+                                targets: jar, rotation: 0, alpha: 0, duration: 210,
+                                onComplete: () => {
+                                    this.busy = false;
+                                    this.instruction.setText('In it goes!');
+                                    this.time.delayedCall(400, () => this.nextStep());
+                                }
+                            });
+                        }
+                    });
+                }
+            });
         });
     }
 
