@@ -1,3 +1,5 @@
+import { season } from './seasonalTheme';
+import { winterRoof, canvasLights } from './seasonalArt';
 import type { Scene } from 'phaser';
 
 export type HouseStyle = 'cottage' | 'bungalow' | 'townhouse' | 'villa' | 'farmhouse';
@@ -14,7 +16,7 @@ export const HOUSE_STYLE_NAMES: Record<HouseStyle, string> = {
 export function bungalowPaintTexture(scene: Scene, colour: number): string
 {
     const hex = (colour & 0xffffff).toString(16).padStart(6, '0');
-    const key = 'seaside-bungalow-' + hex;
+    const key = 'seaside-bungalow-' + season.id + '-' + hex;
     if (scene.textures.exists(key)) return key;
     const texture = scene.textures.createCanvas(key, 500, 290);
     if (!texture) return 'seaside-cottage';
@@ -99,6 +101,8 @@ export function bungalowPaintTexture(scene: Scene, colour: number): string
     ctx.beginPath(); ctx.arc(238,219,2.8,0,Math.PI*2); ctx.fillStyle = '#f1ca73'; ctx.fill();
     polygon([194,258,252,258,267,271,178,271],'#e5c591');
     line(179,273,267,273,'#866442',3);
+    winterRoof(ctx,main);
+    canvasLights(ctx,35,413,157);
     texture.refresh();
     return key;
 }
@@ -131,7 +135,7 @@ export function paintedHouseTexture (scene: Scene, style: Exclude<HouseStyle, 'c
 {
     if (style === 'bungalow') return bungalowPaintTexture(scene, colour);
     const hex = (colour & 0xffffff).toString(16).padStart(6, '0');
-    const key = `seaside-${style}-${hex}`;
+    const key = `seaside-${style}-${season.id}-${hex}`;
     if (scene.textures.exists(key)) return key;
     const t = scene.textures.createCanvas(key, 500, 390);
     if (!t) return 'seaside-cottage';
@@ -183,6 +187,7 @@ export function paintedHouseTexture (scene: Scene, style: Exclude<HouseStyle, 'c
             }
         }
         ctx.restore();
+        winterRoof(ctx,points);
     };
     const window = (x: number, y: number, w: number, h: number, shutters = true) => {
         if (shutters) {
@@ -234,6 +239,7 @@ export function paintedHouseTexture (scene: Scene, style: Exclude<HouseStyle, 'c
         window(117,281,47,50); window(281,281,47,50); door(197,280,50,74);
         window(365,159,29,39,false);
         line(108,358,340,358,'#b49470',3);
+        canvasLights(ctx,90,352,124);
     } else if (style === 'villa') {
         // An offset sea-facing gable, generous glazing and a covered veranda.
         shadow(257,365,425);
@@ -255,6 +261,7 @@ export function paintedHouseTexture (scene: Scene, style: Exclude<HouseStyle, 'c
         roof([220,228,239,189,389,189,411,228],189,228);
         poly([218,228,411,228,408,236,221,236],'#655448',ink,2);
         line(223,353,389,353,'#a6815b',5);
+        canvasLights(ctx,222,405,232);
     } else {
         // Low working farmhouse with a broad pitched roof and lower stone wing.
         shadow(253,366,444);
@@ -276,6 +283,8 @@ export function paintedHouseTexture (scene: Scene, style: Exclude<HouseStyle, 'c
         rect(348,288,54,65,'#566f64');
         for (let x=355;x<402;x+=10) line(x,290,x,351,'#3e5a51',1.5);
         line(350,300,399,340,'#a1ae8d',3);
+        canvasLights(ctx,33,402,205);
+        canvasLights(ctx,315,450,271);
     }
     t.refresh();
     return key;

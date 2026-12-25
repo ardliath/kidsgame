@@ -1,3 +1,5 @@
+import { season } from './seasonalTheme';
+import { winterRoof, canvasLights, snowman } from './seasonalArt';
 import { houseArtHeightFactor, isPaintedHouseStyle, paintedHouseTexture, type HouseStyle } from './houseStyles';
 import type { GameObjects,Scene } from 'phaser';
 import { COMIC_ASPHALT } from './comicRoadPalette';
@@ -19,7 +21,7 @@ export function cottageTrimColour(colour:number):number {
 }
 
 export function cottagePaintTexture(scene:Scene, colour:number) {
-    const key='seaside-cottage-'+(colour&0xffffff).toString(16).padStart(6,'0');
+    const key='seaside-cottage-'+season.id+'-'+(colour&0xffffff).toString(16).padStart(6,'0');
     if(scene.textures.exists(key)) return key;
 
     const source=scene.textures.get('seaside-cottage').getSourceImage() as HTMLImageElement;
@@ -58,6 +60,8 @@ export function cottagePaintTexture(scene:Scene, colour:number) {
         }
     }
     c.putImageData(art,0,0);
+    winterRoof(c,[width*.27,height*.205,width*.44,height*.205,width*.43,height*.24,width*.59,height*.24,width*.59,height*.205,width*.73,height*.205,width*.93,height*.56,width*.07,height*.56]);
+    canvasLights(c,width*.085,width*.915,height*.583,width*.055);
     texture.refresh();
     return key;
 }
@@ -209,6 +213,12 @@ export function cottagePlot(scene:Scene,id:string,x:number,y:number,w:number,h:n
             wall(l,f,gateX-22,f); wall(gateX+22,f,r,f);
         }
     }
+    const snowmanSpot=anchors.find(([px,py])=>free(px,py-8,20,25)
+        && !used.some(([ux,uy,hw,hh])=>Math.abs(px-ux)<hw+20 && Math.abs(py-8-uy)<hh+25));
+    if (snowmanSpot) {
+        const [sx,sy]=snowmanSpot;
+        snowman(scene,sx,sy,.9)?.setData('houseId',id).setDepth(10+sy/1000);
+    }
     const artW=b.w*1.12, artH=b.w*.97/STREET_DEPTH;
     if (isPaintedHouseStyle(style)) {
         scene.add.image(b.x, door, paintedHouseTexture(scene, style, colour)).setOrigin(.5, .94)
@@ -244,22 +254,29 @@ type Ground = 'road'|'grass'|'sand'|'water';
 
 export function drawStreetTerrain(scene:Scene,x:number,y:number,size:number,ground:Ground,col:number,row:number,bank?:number) {
     const variant=(col*7+row*3)%6;
-    const key='terrain-'+ground+'-'+variant+(bank===undefined?'':('shore-'+bank));
+    const key='terrain-'+season.id+'-'+ground+'-'+variant+(bank===undefined?'':('shore-'+bank));
     if(!scene.textures.exists(key)){
         const surface=scene.textures.createCanvas(key,size,size);
         if(!surface)return;
         const ctx=surface.getContext();
         const R=rand((variant+37)*61221);
-        const colours = {road:['#'+COMIC_ASPHALT.toString(16),'#aca093','#443f45'],grass:['#8aa66a','#b6bf7b','#65864f'],
+        const colours = {road:['#'+COMIC_ASPHALT.toString(16),'#aca093','#443f45'],grass:season.grass ?? ['#8aa66a','#b6bf7b','#65864f'],
             sand:['#e8c78d','#f9e1ac','#c29b64'],water:['#469eaa','#91d3cb','#347783']}[ground];
         ctx.fillStyle=colours[0];ctx.fillRect(0,0,size,size);
         const marks={road:95,grass:75,sand:80,water:42}[ground];
+        if (ground==='grass' && season.snow) {
+            for(let i=0;i<13;i++) {
+                const xx=R()*size, yy=R()*size;
+                ctx.fillStyle=i%2?'#cfe2e7':'#edf6f7';
+                ctx.beginPath();ctx.ellipse(xx,yy,12+R()*17,5+R()*10,0,0,Math.PI*2);ctx.fill();
+            }
+        }
         for(let i=0;i<marks;i++){
             const xx=5+R()*(size-10),yy=4+R()*(size-8),len=2+R()*(ground==='water'?26:7);
             ctx.globalAlpha=ground==='water'?.33:.29;
             ctx.fillStyle=colours[1+i%2];ctx.beginPath();
             ctx.ellipse(xx,yy,len/2,.45+R()*1.2,0,0,Math.PI*2);ctx.fill();
-            if(ground==='grass' && i%5===0){
+            if(ground==='grass' && !season.snow && i%5===0){
                 ctx.globalAlpha=.44; ctx.strokeStyle=colours[2];ctx.lineWidth=1;
                 ctx.beginPath();ctx.moveTo(xx-3,yy-4);ctx.lineTo(xx,yy);ctx.lineTo(xx+2,yy-5);ctx.stroke();
             }

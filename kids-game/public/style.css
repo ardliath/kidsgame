@@ -65,3 +65,12 @@ body {
     height: 12px;
     accent-color: #fb8c00;
 }
+
+html[data-season="christmas"] #loading-screen {
+    background-image: linear-gradient(0deg, rgba(196,222,232,.36), rgba(28,69,74,.26)), url('assets/home-town-loading.jpg');
+}
+html[data-season="christmas"] #loading-screen h1 {
+    color: #fff8e2;
+    text-shadow: 0 3px 0 #8b2f36, 0 1px 10px #234c45;
+}
+html[data-season="christmas"] #loading-screen progress { accent-color: #d85d50; }

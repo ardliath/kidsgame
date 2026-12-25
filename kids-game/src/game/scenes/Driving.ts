@@ -1,3 +1,5 @@
+import { season } from '../seasonalTheme';
+import { drawSnowfall } from '../seasonalArt';
 import { hitsPierRail, onPierDeck, pierDeckBounds } from '../pierWalking';
 import { drawLandscape, loadLandscaping, saveLandscaping, LANDSCAPE_TOOLS, LANDSCAPE_NEIGHBOURS, joinsNeighbours, type LandscapeArt, type LandscapeKind, type Landscaping } from '../landscaping';
 import { STREET_DEPTH } from '../comicStreet';
@@ -120,6 +122,7 @@ export class Driving extends Scene
     private carMarker: Phaser.GameObjects.Container | null = null;
     private solids!: Phaser.Physics.Arcade.StaticGroup;
     private parkedObstacles!: Phaser.Physics.Arcade.StaticGroup;
+    private snowfall: Phaser.GameObjects.Graphics | null = null;
     private streetHud!: Phaser.Cameras.Scene2D.Camera;
 
     private screenSpace<T extends Phaser.GameObjects.GameObject>(obj: T): T
@@ -432,8 +435,11 @@ export class Driving extends Scene
             this.scale.off('resize', this.resizeViewport, this);
         });
 
+        this.snowfall = season.snow ? this.screenSpace(this.add.graphics().setName('seasonal-snowfall').setDepth(150)) : null;
+        if (this.snowfall) drawSnowfall(this.snowfall, this.scale.width, VIEW_HEIGHT, 0);
+
         //  Town name, fades out after a moment
-        const label = this.add.text(20, 64, this.map.name, {
+        const label = this.add.text(20, 64, season.id==='christmas' ? 'Merry Christmas! · '+this.map.name : this.map.name, {
             fontFamily: 'Arial Black', fontSize: 30, color: '#ffffff',
             stroke: '#000000', strokeThickness: 6
         }).setScrollFactor(0);
@@ -1234,7 +1240,7 @@ export class Driving extends Scene
         //  grass; the rebuild redraws the tile's real neighbours properly
         const x = (col + 0.5) * TILE;
         const y = (row + 0.5) * TILE;
-        const tile = this.add.rectangle(x, y, TILE, TILE, 0x7cb342).setDepth(2).setAlpha(0);
+        const tile = this.add.rectangle(x, y, TILE, TILE, season.grass ? parseInt(season.grass[0].slice(1),16) : 0x7cb342).setDepth(2).setAlpha(0);
         this.tweens.add({ targets: tile, alpha: 1, duration: 180 });
     }
 
@@ -2490,6 +2496,7 @@ export class Driving extends Scene
 
     update (time: number, delta: number)
     {
+        if (this.snowfall) drawSnowfall(this.snowfall,this.scale.width,VIEW_HEIGHT,time);
         if (this.transitioning)
         {
             return;

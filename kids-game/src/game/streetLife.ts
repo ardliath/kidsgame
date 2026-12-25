@@ -1,3 +1,4 @@
+import { season } from './seasonalTheme';
 import * as Phaser from 'phaser';
 import { createIndoorWalker } from './indoorWalker';
 import { STREET_DEPTH } from './comicStreet';
@@ -102,10 +103,61 @@ function streetDog (scene:Phaser.Scene, route:DogWalk):StreetActor {
     return {tick};
 }
 
+function streetSanta (scene:Phaser.Scene, route:Walk):StreetActor {
+    const [from,to,y,speed]=route;
+    const motion=patrol(from,to,speed*.78,.37);
+    const scale=.51;
+    const shadow=scene.add.ellipse(from,y+4,44,19,0x3b4752,.27).setDepth(3);
+    const legs=scene.add.graphics();
+    const coat=scene.add.graphics();
+    const dark=0x3f3037,red=0xc94542,white=0xfff5e1;
+    coat.fillStyle(0x9e7550).fillEllipse(-25,-70,41,57);
+    coat.lineStyle(3,dark).strokeEllipse(-25,-70,41,57);
+    coat.fillStyle(0xc49d66).fillEllipse(-30,-80,19,24);
+    coat.fillStyle(red).fillEllipse(0,-52,55,66);
+    coat.lineStyle(3,dark).strokeEllipse(0,-52,55,66);
+    coat.fillStyle(white).fillRoundedRect(-24,-28,48,10,4).fillRoundedRect(-3,-81,8,50,3);
+    coat.fillStyle(dark).fillRoundedRect(-26,-48,52,10,3);
+    coat.fillStyle(0xffd26b).fillRoundedRect(-4,-49,13,12,2);
+    coat.fillStyle(dark).fillRect(0,-46,5,6);
+    coat.lineStyle(14,dark).lineBetween(16,-72,27,-48);
+    coat.lineStyle(10,red).lineBetween(16,-72,27,-48);
+    coat.fillStyle(white).fillCircle(27,-48,7);
+    coat.fillStyle(0xf2c59a).fillCircle(28,-44,5);
+    coat.fillStyle(0xffd1a4).fillCircle(4,-94,19);
+    coat.lineStyle(2.5,dark).strokeCircle(4,-94,19);
+    coat.fillStyle(white).fillEllipse(7,-83,34,26).fillCircle(-6,-91,8).fillCircle(18,-91,8);
+    coat.fillStyle(0xffd1a4).fillCircle(19,-94,5);
+    coat.fillStyle(dark).fillCircle(10,-100,2).fillCircle(20,-90,1);
+    const hat=[[-16,-106],[-11,-127],[13,-132],[25,-112],[19,-106]].map(([x,y])=>new Phaser.Math.Vector2(x,y));
+    coat.fillStyle(red).fillPoints(hat,true);
+    coat.lineStyle(2.5,dark).strokePoints(hat,true);
+    coat.fillStyle(white).fillRoundedRect(-16,-113,40,10,4).fillCircle(-11,-127,7);
+    const body=scene.add.container(from,y,[legs,coat]).setName('street-santa').setDepth(10+y/1000);
+    let stride=0,lastX=motion(0).x;
+    const tick=(dt:number)=>{
+        const m=motion(dt);
+        body.setPosition(m.x,y).setScale(m.dir*scale,scale/STREET_DEPTH);
+        shadow.x=m.x+3;
+        stride=(stride+Math.abs(m.x-lastX))%38;
+        lastX=m.x;
+        const swing=m.moving ? Math.sin(stride*Math.PI*2/38)*10 : 0;
+        legs.clear();
+        for (const [x,dx] of [[-10,swing],[10,-swing]]) {
+            legs.lineStyle(13,dark).lineBetween(x,-28,x+dx,-5);
+            legs.lineStyle(9,red).lineBetween(x,-28,x+dx,-13);
+            legs.fillStyle(dark).fillRoundedRect(x+dx-7,-9,16,9,3);
+        }
+    };
+    tick(0);
+    return {tick};
+}
+
 export function streetLife (scene:Phaser.Scene,mapId:string):StreetActor[] {
     const plan=life[mapId];
     if(!plan) return [];
-    const actors=plan.people.map((route,i)=>streetPerson(scene,route,i));
+    const actors=plan.people.map((route,i)=>season.decorations==='winter' && i===(mapId==='home-town'?2:0)
+        ? streetSanta(scene,route) : streetPerson(scene,route,i));
     if(plan.dog) actors.push(streetDog(scene,plan.dog));
     return actors;
 }

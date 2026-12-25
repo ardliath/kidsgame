@@ -1,3 +1,5 @@
+import { season } from './seasonalTheme';
+import { stringLights } from './seasonalArt';
 import { Math as PhaserMath } from 'phaser';
 import type { Scene } from 'phaser';
 
@@ -72,6 +74,12 @@ export function drawComicStreetShop (scene: Scene, x: number, y: number, w: numb
         }
     }
 
+    if (season.snow) {
+        const mid=(ridge+wall)/2;
+        polygon([[ridgeLeft,ridge+1],[ridgeRight-2,ridge+1],[(ridgeRight+frontRight)/2,mid],[(ridgeLeft+l)/2,mid]],0xe5f2f6,0);
+        g.lineStyle(2,0xb0c9d2).lineBetween((ridgeLeft+l)/2,mid,(ridgeRight+frontRight)/2,mid);
+    }
+
     if (kind === 'doughnut')
     {
         // A large roof plaque reads before the little lettering does.
@@ -118,5 +126,6 @@ export function drawComicStreetShop (scene: Scene, x: number, y: number, w: numb
         g.lineStyle(2, ink).strokeRect(left, fascia + 17, aw, 7);
     }
 
+    stringLights(g,l+5,frontRight-5,wall-2);
     return { x, y:y+fascia+8, art:g };
 }
